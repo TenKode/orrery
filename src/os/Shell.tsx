@@ -1,11 +1,15 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { APPS, FIRST_RUN } from '../apps';
 import { MobileShell } from '../mobile/MobileShell';
+import { Boot } from './boot/Boot';
+import type { BootKind } from './boot/script';
 import { Crt } from './crt/Crt';
 import { Desktop } from './desktop/Desktop';
 import { watchFullscreen } from './fullscreen';
-import { useNvram } from './system';
+import type { OsServices } from './system';
+import { OsProvider, useNvram, useSystem } from './system';
 import { useWm } from './windows/store';
+import '../os/boot/boot.css';
 
 const NARROW = '(max-width: 899px)';
 const REDUCED = '(prefers-reduced-motion: reduce)';
@@ -21,14 +25,18 @@ function useMedia(query: string): boolean {
   );
 }
 
-/** Root of the OS: picks desktop or handheld mode and applies display settings. */
+/** Root of the OS: boot, then desktop or handheld mode, with display settings applied. */
 export function Shell() {
+  const { outcome, nvram } = useSystem();
   const narrow = useMedia(NARROW);
   const systemReduced = useMedia(REDUCED);
   const crt = useNvram((d) => d.settings.crt);
   const motion = useNvram((d) => d.settings.motion);
   const fullscreen = useWm((s) => s.fullscreen);
   const reduced = motion === 'reduced' || (motion === 'system' && systemReduced);
+  const firstLink = outcome.kind === 'fresh' || outcome.kind === 'recovered';
+  const skipBoot = new URLSearchParams(window.location.search).has('noboot');
+  const [boot, setBoot] = useState<BootKind | null>(skipBoot ? null : firstLink ? 'full' : 'short');
 
   useEffect(() => watchFullscreen(), []);
   useEffect(() => {
@@ -37,10 +45,37 @@ export function Shell() {
     root.dataset['motion'] = reduced ? 'reduced' : 'full';
   }, [crt, reduced]);
 
+  const services = useMemo<OsServices>(
+    () => ({
+      apps: APPS,
+      openApp: (id) => {
+        const app = APPS.find((a) => a.id === id);
+        if (app) useWm.getState().open(app);
+      },
+      reboot: () => {
+        nvram.flush();
+        setBoot('short');
+      },
+      purge: () => {
+        nvram.purge();
+        window.location.reload();
+      },
+    }),
+    [nvram],
+  );
+
+  const onBootDone = useCallback(() => setBoot(null), []);
+
   return (
-    <>
-      {narrow ? <MobileShell /> : <Desktop apps={APPS} firstRun={FIRST_RUN} />}
+    <OsProvider value={services}>
+      {boot ? (
+        <Boot kind={boot} onDone={onBootDone} />
+      ) : (
+        <div className="os-arrive" style={{ height: '100%' }}>
+          {narrow ? <MobileShell /> : <Desktop apps={APPS} firstRun={FIRST_RUN} />}
+        </div>
+      )}
       <Crt mode={crt} fullscreen={fullscreen} reducedMotion={reduced} />
-    </>
+    </OsProvider>
   );
 }

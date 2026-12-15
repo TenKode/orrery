@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+import { Engine } from '../engine';
+import type { EngineInit } from '../types';
+import { Vfs } from '../vfs';
+import { COMMAND_NAMES, complete, execute } from './index';
+import { tokenize } from './parser';
+import type { ShellEnv, ShellResult } from './types';
+
+const OP = 'OQC-KV-417-08';
+const init: EngineInit = { seed: 77, operator: OP, session: 1, firstContact: Date.UTC(2026, 11, 15), clearance: 1, flags: [], startTime: Date.UTC(2026, 11, 15, 12) };
+
+/** A terminal bound to a live engine, applying intents like the real UI does. */
+function terminal(engine = new Engine(init)) {
+  const vfs = new Vfs(OP, COMMAND_NAMES);
+  let cwd = vfs.home;
+  const history: string[] = [];
+  const apps = [{ id: 'archive', exec: 'ledgerd', title: 'Archive', minClearance: 1 }];
+  const env = (): ShellEnv => ({ state: engine.getState(), cwd, history, vfs, apps });
+  return {
+    engine,
+    run(line: string): ShellResult {
+      const r = execute(line, env());
+      history.push(line);
+      cwd = r.cwd;
+      for (const i of r.intents) engine.dispatch(i);
+      return r;
+    },
+    text(line: string): string {
+      return this.run(line)
+        .lines.map((l) => l.text)
+        .join('\n');
+    },
+    complete: (line: string) => complete(line, env()),
+    get cwd() {
+      return cwd;
+    },
+  };
+}
+
+describe('tokenizer', () => {
+  it('handles quotes, escapes and whitespace', () => {
+    expect(tokenize(`archive  "station kv"  x\\ y 'a b'`).argv).toEqual(['archive', 'station kv', 'x y', 'a b']);
+    expect(tokenize('echo "open').error).toMatch(/unterminated/);
+    expect(tokenize('   ').argv).toEqual([]);
+  });
+});
+
+describe('shell', () => {
+  it('sysinfo boxes stay aligned in wide and narrow consoles', () => {
+    const engine = new Engine(init);
+    const vfs = new Vfs(OP, COMMAND_NAMES);
+    for (const cols of [120, 44]) {
+      const r = execute('sysinfo', { state: engine.getState(), cwd: vfs.home, history: [], vfs, apps: [], cols });
+      const boxed = r.lines.map((l) => l.text).filter((t) => t.startsWith('+') || t.startsWith('|'));
+      const widths = new Set(boxed.map((t) => t.length));
+      expect(widths.size).toBe(1);
+      const [w] = widths;
+      expect(w).toBeLessThanOrEqual(cols);
+    }
+  });
+
+  it('starts in the operator home and navigates', () => {
+    const t = terminal();
+    expect(t.cwd).toBe('/home/oqc-kv-417-08');
+    t.run('cd /var/log');
+    expect(t.cwd).toBe('/var/log');
+    t.run('cd ..');
+    expect(t.cwd).toBe('/var');
+    t.run('cd');
+    expect(t.cwd).toBe('/home/oqc-kv-417-08');
+    expect(t.text('cd nowhere')).toMatch(/no such file/);
+  });
+
+  it('hides dotfiles until ls -a', () => {
+    const t = terminal();
+    expect(t.text('ls')).not.toContain('.handover');
+    expect(t.text('ls -a')).toContain('.handover');
+    expect(t.text('ls -la ~')).toMatch(/r-x {2}C1 .*\.handover/);
+  });
+
+  it('denies sealed directories and reports the attempt to AXIOM', () => {
+    const t = terminal();
+    const out = t.text('cd /home/mreyes');
+    expect(out).toMatch(/permission denied \(requires C3 GRAPHITE\)/);
+    expect(t.engine.getState().log.at(-1)?.text).toMatch(/access denied: OQC-KV-417-08 -> fs:\/home\/mreyes/);
+    t.run('cat /home/mreyes/dates.txt');
+    expect(t.engine.getState().log.at(-1)?.text).toContain('(repeat)');
+  });
+
+  it('prints archive cases with redactions and records reading', () => {
+    const t = terminal();
+    const out = t.text('cat /ledger/docs/INC-1983-0001.txt');
+    expect(out).toContain('11.04 seconds');
+    expect(out).toContain('█');
+    expect(out).not.toContain('Hornvik');
+    expect(t.engine.getState().flags).toContain('doc:INC-1983-0001');
+    expect(t.text('archive read RES-2009-0007')).toMatch(/requires C4 OBSIDIAN/);
+  });
+
+  it('searches the archive without leaking sealed words', () => {
+    const t = terminal();
+    expect(t.text('archive station kv')).toContain('INC-1983-0001');
+    expect(t.text('archive Hornvik')).toMatch(/no matching cases/);
+    expect(t.text('archive tallow')).toContain('[SEALED]');
+  });
+
+  it('renders corrupted files deterministically', () => {
+    const a = terminal().text('cat /tmp/core.1104');
+    const b = terminal().text('cat /tmp/core.1104');
+    expect(a).toBe(b);
+    expect(a).toMatch(/failed parity/);
+  });
+
+  it('gates commands by clearance and keeps secrets out of help', () => {
+    const t = terminal();
+    expect(t.text('connect relay-7')).toMatch(/requires C2/);
+    const help = t.text('help');
+    expect(help).toContain('further commands are restricted');
+    expect(help).not.toMatch(/\bwho\b|\blisten\b/);
+    expect(t.text('who')).toContain('warden');
+    expect(t.text('ping 0')).toContain('-11040');
+  });
+
+  it('completes commands, paths and hidden files', () => {
+    const t = terminal();
+    expect(t.complete('wh').input).toBe('whoami ');
+    expect(t.complete('cat /var/lo').input).toBe('cat /var/log/');
+    expect(t.complete('cat /var/log/b').input).toBe('cat /var/log/boot.log ');
+    expect(t.complete('cat .h').input).toBe('cat .handover ');
+    expect(t.complete('c').options).toEqual(expect.arrayContaining(['cat', 'cd', 'clear', 'clearance']));
+    expect(t.complete('archive read INC-19').options.length).toBeGreaterThan(1);
+  });
+
+  it('requires the operator id to purge', () => {
+    const t = terminal();
+    expect(t.run('reboot --purge').effects).toEqual([]);
+    expect(t.run(`reboot --purge ${OP}`).effects).toEqual([{ type: 'purge' }]);
+  });
+
+  it('survives garbage input', () => {
+    const t = terminal();
+    for (const junk of ['', '   ', '"', "'''", '\\', 'cat ../../../../../../..', 'ls -zzzz', 'x'.repeat(5000), 'cd /\u0000']) {
+      expect(() => t.run(junk)).not.toThrow();
+    }
+  });
+});
+
+describe('progression', () => {
+  it('C2 ASH is reachable from a fresh operator using only the terminal', () => {
+    const t = terminal();
+    expect(t.text('clearance request')).toMatch(/refused/);
+    // What a curious operator does, guided only by in-world text:
+    t.run('cat ~/notes.txt'); // points at the archive and clearance
+    t.run('ls -a'); // finds the handover note
+    t.run('cat .handover'); // tells them what AXIOM looks for
+    t.run('cat /var/log/boot.log');
+    t.run('archive station');
+    t.run('archive read INC-1983-0001');
+    t.run('archive read DIR-1983-0001');
+    t.run('cat /ledger/docs/MEM-2026-1102.txt');
+    expect(t.text('clearance')).toContain('all criteria met');
+    expect(t.text('clearance request')).toMatch(/review requested/);
+    expect(t.engine.getState().review?.level).toBe(2);
+    t.engine.step(100);
+    const s = t.engine.getState();
+    expect(s.clearance).toBe(2);
+    expect(s.flags).toContain('clearance:2');
+    expect(s.log.some((l) => l.text.includes('granted C2 ASH'))).toBe(true);
+    // ASH material is now readable.
+    expect(t.text('archive read LED-2004-0031')).toContain('1,204');
+    expect(t.text('clearance request')).toMatch(/no criteria published/);
+  });
+
+  it('a review re-checks criteria at decision time', () => {
+    const e = new Engine(init);
+    e.dispatch({ type: 'clearance/request' });
+    expect(e.getState().review).toBeNull();
+  });
+});

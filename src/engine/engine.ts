@@ -3,8 +3,10 @@ import { appendLog, finalize, toDraft } from './draft';
 import { Rng } from './rng';
 import { tickKernelLog } from './subsystems/klog';
 import { tickSystem } from './subsystems/system';
+import { REVIEW_TICKS } from '../content/clearance';
+import { standing } from './clearance';
 import type { EngineInit, Intent, SimState } from './types';
-import { CORE_COUNT, CPU_HISTORY, TICK_MS } from './types';
+import { CLEARANCE_NAMES, CORE_COUNT, CPU_HISTORY, TICK_MS } from './types';
 
 const PREROLL_TICKS = CPU_HISTORY;
 
@@ -35,6 +37,7 @@ export class Engine {
       cpuHistory: [],
       log: [],
       logSeq: 0,
+      review: null,
     };
     this.state = finalize(draft);
     // Pre-roll one minute of history so graphs and logs are populated the moment the link opens.
@@ -62,6 +65,7 @@ export class Engine {
       d.time += TICK_MS;
       tickSystem(d);
       tickKernelLog(d, rng);
+      tickReview(d);
     }
     d.rng = rng.state;
     this.commit(d);
@@ -77,6 +81,21 @@ export class Engine {
         if (d.flags.includes(intent.flag)) return;
         d.flags.push(intent.flag);
         break;
+      case 'clearance/request': {
+        if (d.review) return;
+        const st = standing(d.clearance, d.flags);
+        if (!st.next || !st.unmet || st.unmet.length > 0) return;
+        d.review = { level: st.next, due: d.tick + REVIEW_TICKS };
+        appendLog(d, 'axiomd', `clearance review opened: ${d.operator} for C${st.next} ${CLEARANCE_NAMES[st.next]}`);
+        break;
+      }
+      case 'access/denied': {
+        const flag = `denied:${intent.target}`;
+        const repeat = d.flags.includes(flag);
+        if (!repeat) d.flags.push(flag);
+        appendLog(d, 'axiomd', `access denied: ${d.operator} -> ${intent.target}${repeat ? ' (repeat)' : ''}`, 'warn');
+        break;
+      }
     }
     this.commit(d);
   }
@@ -88,5 +107,20 @@ export class Engine {
   private commit(d: Draft): void {
     this.state = finalize(d);
     for (const l of this.listeners) l();
+  }
+}
+
+/** Resolves a due clearance review. Criteria are re-checked at decision time. */
+function tickReview(d: Draft): void {
+  const r = d.review;
+  if (!r || d.tick < r.due) return;
+  d.review = null;
+  const st = standing(d.clearance, d.flags);
+  if (st.next === r.level && st.unmet?.length === 0) {
+    d.clearance = r.level;
+    if (!d.flags.includes(`clearance:${r.level}`)) d.flags.push(`clearance:${r.level}`);
+    appendLog(d, 'axiomd', `clearance review closed: ${d.operator} granted C${r.level} ${CLEARANCE_NAMES[r.level]}`);
+  } else {
+    appendLog(d, 'axiomd', `clearance review closed: ${d.operator} not granted`, 'warn');
   }
 }

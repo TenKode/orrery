@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * Architectural boundaries, enforced by reading import statements:
- *   engine/  imports nothing outside engine/ (no React, no DOM layers)
+ *   engine/  imports only engine/ and content/ (no React, no DOM layers)
+ *   content/ is data: it imports only content/ and engine types
  *   ui/      imports nothing from engine/, os/ or apps/ (pure presentation)
  *   apps/X   never imports apps/Y
  *   os/      reaches applications only through the registry (apps/index.ts)
@@ -44,7 +45,20 @@ describe('architecture', () => {
     const bad: string[] = [];
     for (const f of all.filter((f) => rel(f).startsWith('engine/'))) {
       for (const { spec, target } of imports(f)) {
-        if (target === null || area(target) !== 'engine') bad.push(`${rel(f)} -> ${spec}`);
+        if (target === null || (area(target) !== 'engine' && area(target) !== 'content')) bad.push(`${rel(f)} -> ${spec}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('content/ is data: no behaviour imported from the engine', () => {
+    const bad: string[] = [];
+    for (const f of all.filter((f) => rel(f).startsWith('content/'))) {
+      const text = readFileSync(f, 'utf8');
+      for (const { spec, target } of imports(f)) {
+        if (!target || (area(target) !== 'content' && area(target) !== 'engine')) bad.push(`${rel(f)} -> ${spec}`);
+        else if (area(target) === 'engine' && !new RegExp(`import type [^;]*['"]${spec.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"]`).test(text))
+          bad.push(`${rel(f)} -> ${spec} (must be import type)`);
       }
     }
     expect(bad).toEqual([]);

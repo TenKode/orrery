@@ -49,7 +49,7 @@ export const Window = memo(function Window({ win, app }: { win: Win; app: AppMan
       e.preventDefault();
       const wm = useWm.getState();
       wm.focus(win.id);
-      el.setPointerCapture(e.pointerId);
+      const pid = e.pointerId;
       const origin = desktopOrigin();
       let start = { px: e.clientX, py: e.clientY, rect: displayRect(win, wm.bounds) };
       let detached = win.mode !== 'max' && win.unsnapped === null;
@@ -58,6 +58,7 @@ export const Window = memo(function Window({ win, app }: { win: Win; app: AppMan
       let pos = { x: start.rect.x, y: start.rect.y };
 
       const onMove = (ev: PointerEvent) => {
+        if (ev.pointerId !== pid) return;
         const dx = ev.clientX - start.px;
         const dy = ev.clientY - start.py;
         if (!moved && Math.abs(dx) + Math.abs(dy) < 3) return;
@@ -88,10 +89,11 @@ export const Window = memo(function Window({ win, app }: { win: Win; app: AppMan
         zone = zoneAt(ev.clientX - origin.left, ev.clientY - origin.top, b.w);
         useWm.getState().setSnapPreview(zone);
       };
-      const onUp = () => {
-        el.removeEventListener('pointermove', onMove);
-        el.removeEventListener('pointerup', onUp);
-        el.removeEventListener('pointercancel', onUp);
+      const onUp = (ev: PointerEvent) => {
+        if (ev.pointerId !== pid) return;
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
         el.classList.remove('dragging');
         const s = useWm.getState();
         s.setSnapPreview(null);
@@ -99,9 +101,10 @@ export const Window = memo(function Window({ win, app }: { win: Win; app: AppMan
         if (zone) s.snap(win.id, zone);
         else s.move(win.id, pos.x, pos.y);
       };
-      el.addEventListener('pointermove', onMove);
-      el.addEventListener('pointerup', onUp);
-      el.addEventListener('pointercancel', onUp);
+      // Listen on the window so fast pointers and re-renders never drop the gesture.
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
     },
     [win],
   );
@@ -114,12 +117,12 @@ export const Window = memo(function Window({ win, app }: { win: Win; app: AppMan
       e.preventDefault();
       e.stopPropagation();
       useWm.getState().focus(win.id);
-      const handle = e.currentTarget;
-      handle.setPointerCapture(e.pointerId);
+      const pid = e.pointerId;
       const start = { px: e.clientX, py: e.clientY, rect: win.rect };
       const min = app.minSize;
       let rect = start.rect;
       const onMove = (ev: PointerEvent) => {
+        if (ev.pointerId !== pid) return;
         const dx = ev.clientX - start.px;
         const dy = ev.clientY - start.py;
         let { x, y, w, h } = start.rect;
@@ -139,15 +142,18 @@ export const Window = memo(function Window({ win, app }: { win: Win; app: AppMan
         rect = { x, y, w, h };
         applyRect(el, rect);
       };
-      const onUp = () => {
-        handle.removeEventListener('pointermove', onMove);
-        handle.removeEventListener('pointerup', onUp);
-        handle.removeEventListener('pointercancel', onUp);
+      const onUp = (ev: PointerEvent) => {
+        if (ev.pointerId !== pid) return;
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        el.classList.remove('dragging');
         useWm.getState().resize(win.id, rect, min);
       };
-      handle.addEventListener('pointermove', onMove);
-      handle.addEventListener('pointerup', onUp);
-      handle.addEventListener('pointercancel', onUp);
+      el.classList.add('dragging');
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
     },
     [win, app.minSize],
   );

@@ -30,3 +30,30 @@
 - Purge button used red; red is reserved for critical security states, so it is now a double-ruled monochrome control.
 
 **Next: Phase 2**, the first five minutes: boot sequence, terminal and filesystem, clearance progression, archive.
+
+## Phase 2: The first five minutes (2026-12-15)
+
+**Built**
+
+- Boot sequence on one timeline: memory walk, module load (clk2d discarded, a WARDEN line that glitches past), encrypted channel, operator identification with a seeded fingerprint, stamp, link. About 25 s on first contact or after a recovered record; a short boot for returning operators. Any key skips to identification, then to the desktop. `?noboot` skips it for tests.
+- Shell as a pure function of input and environment, returning lines, intents for the engine, and UI effects. About 30 commands: the documented set (help, man, ls, cd, cat, sysinfo, clearance, archive, open, reboot and more), gated stubs for `connect`, `trace`, `decrypt` and `override`, and undocumented ones for the curious. Tokenizer with quotes, tab completion for commands, paths, apps and case numbers.
+- Virtual filesystem built from content: `/etc`, the operator's home and a handover note from the previous occupant, a sealed `/home/mreyes`, `/ledger` with every case as a file, hidden directories, a corrupted core dump that reads the same every time, and a boot log containing a line stamped eleven seconds in the future.
+- Archive (ledgerd): 15 cases across 9 types. Search, type filters, read markers, references with a back trail. Redactions are resolved before render, so text above the operator's clearance never reaches the DOM. Sealed cases show a red denial stamp, and every denial is logged by AXIOM.
+- Clearance progression: C2 ASH is earned by reading specific material, then requested. AXIOM reviews take about 20 s and re-check the criteria when they close.
+- Terminal: streamed output, 1000-line scrollback, persistent history, Up/Down, Tab, Ctrl+L/C/U, a cursor that stutters when integrity drops. Several terminals can run at once.
+- Mobile: a dedicated handheld terminal with a verb bar and HIST/TAB/RUN keys. The shell knows the console width, so wide layouts such as `sysinfo` fold into a single column.
+
+**Tests**
+
+- 69 unit tests (15 new for the shell), including a proof that C2 is reachable from a fresh record through the shell alone, review re-checking, redaction safety, corrupted-file determinism, completion, and garbage input.
+- 12 browser tests (5 new): full boot and skip, returning short boot, terminal history and completion, earning ASH end to end, archive denial and logging. Two consecutive full runs passed.
+
+**Found and fixed during visual review**
+
+- Boot widgets rendered out of order; the boot became one sorted timeline.
+- `sysinfo` boxes were misaligned, and on mobile they wrapped into noise.
+- Search excerpts started mid-word; boot log lines were out of time order; sealed cases hid their titles (a real register shows the title and withholds the body).
+- A desktop arrival sweep made pointer tests flaky; tests now wait for it.
+- The earn-ASH test exceeded the default timeout because the AXIOM review is deliberately slow; it now has its own budget.
+
+**Next: Phase 3**, the living network: relay nodes, the intelligence map, the network monitor, satellites, and real `connect` and `trace`.

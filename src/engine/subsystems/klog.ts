@@ -37,8 +37,8 @@ export function tickKernelLog(d: Draft, rng: Rng): void {
       appendLog(d, 'lnk0', `carrier stable, skew ${(rng.next() * 4).toFixed(2)} us`);
       break;
     case 3: {
-      const drift = (rng.gauss() * 1.6).toFixed(1);
-      appendLog(d, 'clk', `drift correction ${Number(drift) >= 0 ? '+' : ''}${drift} ms against master`);
+      const drift = Math.round(rng.gauss() * 16) / 10;
+      appendLog(d, 'clk', `drift correction ${drift < 0 ? '-' : '+'}${Math.abs(drift).toFixed(1)} ms against master`);
       break;
     }
     case 4: {

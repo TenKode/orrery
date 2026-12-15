@@ -1,0 +1,210 @@
+import { DOCUMENTS } from './documents';
+import type { FsContext, FsDir, FsFile, FsNode } from './types';
+
+/**
+ * The virtual filesystem. Built per operator (the home directory is named after them),
+ * then read by the engine's shell. Paths, permissions and hidden entries are part of the puzzle.
+ */
+
+const pad = (n: number) => n.toString().padStart(2, '0');
+function stamp(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+}
+
+export function homeName(operator: string): string {
+  return operator.toLowerCase();
+}
+
+const file = (name: string, content: FsFile['content'], extra: Partial<Omit<FsFile, 'kind' | 'name' | 'content'>> = {}): FsFile => ({
+  kind: 'file',
+  name,
+  content,
+  ...extra,
+});
+const dir = (name: string, children: readonly FsNode[], extra: Partial<Omit<FsDir, 'kind' | 'name' | 'children'>> = {}): FsDir => ({
+  kind: 'dir',
+  name,
+  children,
+  ...extra,
+});
+
+const MOTD = `ORRERY/K 7.3.1-q4. Office of Quiet Continuity, central mainframe.
+
+  Maintenance window: Sundays 02:00-04:00 Z. Expect link loss on relay nodes.
+  Reminder: AXIOM reviews every denied access. If you were not meant to open it, do not try twice.
+  The secondary clock reference (clk2) is discarded by design. Do not file tickets about it.
+
+Type 'help' for commands. Type 'help <command>' for detail.`;
+
+const PASSWD = `# /etc/passwd: generated 1983-11-07, amended by hand since
+root:x:0:0:system:/:/bin/false
+warden:x:0:0::/var/spool/warden:/bin/false
+sight:x:101:100:SIGHT service:/var/sight:/bin/false
+ledger:x:102:100:LEDGER service:/ledger:/bin/false
+chorus:x:103:100:CHORUS service:/var/chorus:/bin/false
+foundry:x:104:100:FOUNDRY service:/var/foundry:/bin/false
+axiom:x:105:100:AXIOM service:/var/axiom:/bin/false
+mreyes:x:1011:200:REYES M (LEDGER) DISABLED 2026-11-02:/home/mreyes:/bin/false`;
+
+const CLEARANCE_TAB = `# level  name       issued by
+1        CINDER     enrolment
+2        ASH        AXIOM review on request
+3        GRAPHITE   AXIOM review on request
+4        OBSIDIAN   Directorate
+5        UMBRA      not issued
+
+# Review criteria are not published. Operators may run 'clearance' to see their standing.`;
+
+const ORRERY_CONF = `# orrery.conf
+host            ORRERY-1
+site            B4/RACK-11-14
+clock.master    hydrogen-maser:0
+clock.secondary clk2           # discard
+clk2.policy     discard        # AXIOM 2026-03-01
+nvram.format    1
+terminals       T-01..T-14
+t11.operator    \${OPERATOR}
+archive.mount   /ledger
+spool.warden    /var/spool/warden   # do not remove; see 1983 install notes`;
+
+function notes(ctx: FsContext): string {
+  return `T-11 operator notes
+Assigned: ${ctx.operator}
+
+- The archive is in /ledger and in the Archive program. The terminal can search it too: archive <words>
+- 'clearance' shows where you stand. Reviews are by request.
+- Leave the clocks alone.
+`;
+}
+
+function handover(ctx: FsContext): string {
+  return `If you are reading this, they gave you my desk.
+
+They will tell you I left. Read the memo, it says "released from duty", which is what they say.
+
+Three things, because nobody told me:
+
+1. Clearance does not come with time. AXIOM reviews you when you ask, and they look at
+   what you have actually read. Read the boot log, /var/log/boot.log, all of it.
+   Read at least three files in the archive. Then run: clearance request
+
+2. Nothing on this machine is deleted. If a directory looks empty, ask it again with ls -a.
+
+3. The second clock is not broken. Count how far ahead it is.
+
+The account you are logged in as is ${ctx.operator}. Look at when the terminal says you first
+connected, and then look at the oldest entries in the register when you can.
+I am sorry. I ran out of time to check.
+
+M.R.`;
+}
+
+function bootLog(ctx: FsContext): string {
+  const t = ctx.time;
+  const prev = ctx.firstContact;
+  const line = (ms: number, s: string) => ({ ms, text: `[${stamp(ms)}] ${s}` });
+  return [
+    line(Date.UTC(1983, 10, 7, 4, 42, 0), 'ORRERY/K 1.0 first light. Installed by FOUNDRY for the Directorate.'),
+    line(Date.UTC(1983, 10, 7, 4, 42, 11), 'account table created: root warden sight ledger'),
+    line(Date.UTC(2019, 3, 30, 1, 0, 0), 'ORRERY/K 7.0 refit complete. Register migrated, 1,912 entries.'),
+    line(Date.UTC(2026, 10, 2, 9, 14, 0), 'T-11 operator mreyes disabled'),
+    line(Date.UTC(2026, 11, 1, 3, 11, 0), 'T-11 session opened: user warden, auth none'),
+    line(Date.UTC(2026, 11, 1, 3, 11, 11), 'T-11 session closed: user warden, 11 s'),
+    line(prev, `T-11 operator ${ctx.operator} enrolled`),
+    line(t - 6000, `kernel 7.3.1-q4 up, session ${ctx.session}`),
+    line(t - 5200, 'mem: 8 banks, 65536 MiB, verified'),
+    line(t - 4100, 'crypt: channel keyed, fingerprint verified'),
+    line(t - 3000, `auth: ${ctx.operator} accepted`),
+    line(t + 11040, 'w̷a̷r̷d̷e̷n̷: still here. you are early.'),
+  ].join('\n');
+}
+
+function authLog(ctx: FsContext): string {
+  return [
+    `[2026-11-02 09:14:00] usermod: mreyes disabled by axiom`,
+    `[2026-12-01 03:11:00] login: warden on T-11 (no authentication)`,
+    `[2026-12-01 03:11:11] logout: warden on T-11`,
+    `[${stamp(ctx.firstContact)}] useradd: ${ctx.operator} on T-11`,
+    `[${stamp(ctx.time - 3000)}] login: ${ctx.operator} on T-11 (session ${ctx.session})`,
+  ].join('\n');
+}
+
+const AXIOM_LOG = `[2026-03-01 10:00:00] audit: clk2 discrepancies (3). finding: operator error.
+[2026-11-02 09:14:00] personnel: mreyes released. home sealed at GRAPHITE.
+[2026-12-01 03:12:00] incident INC-2026-1201 opened: unregistered session T-11
+[2026-12-01 03:40:00] note: user warden present in account table since install. origin unknown.
+[2026-12-02 08:00:00] recommendation: proceed with T-11 reassignment. monitor.`;
+
+const CORE_DUMP = `ELF core: process clk2d, signal 6
+stack:
+  0x00007f3a11040000  clk2_sample+0x1104
+  0x00007f3a00000000  clk2_discard
+  0x00007f3a0000b4b4  ??? 
+note: sample ahead of master by 11.040 s
+note: sample ahead of master by 11.040 s
+note: sample ahead of master by 11.040 s
+note: they are not samples`;
+
+const LEDGER_README = `/ledger mirrors the Office archive. One file per case number in docs/.
+Material above your clearance is listed but cannot be read.
+
+For search, use the Archive program or: archive <words>
+To read a case in the terminal: archive read <case number>`;
+
+export function buildFilesystem(ctx: FsContext, commands: readonly string[]): FsDir {
+  const home = homeName(ctx.operator);
+  return dir('', [
+    dir('bin', commands.map((c) => file(c, '', { binary: true, mtime: '2019-04-30' })), { mtime: '2019-04-30' }),
+    dir(
+      'etc',
+      [
+        file('motd', MOTD, { mtime: '2026-11-30' }),
+        file('passwd', PASSWD, { mtime: '2026-11-02' }),
+        file('clearance.tab', CLEARANCE_TAB, { mtime: '2019-04-30' }),
+        file('orrery.conf', (c) => ORRERY_CONF.replace('${OPERATOR}', c.operator.toLowerCase()), { mtime: '2026-11-02' }),
+      ],
+      { mtime: '2026-11-30' },
+    ),
+    dir(
+      'home',
+      [
+        dir(home, [file('notes.txt', notes, { mtime: stamp(ctx.firstContact).slice(0, 10) }), file('.handover', handover, { mtime: '2026-11-01' })], {
+          mtime: stamp(ctx.firstContact).slice(0, 10),
+        }),
+        dir('mreyes', [file('register.diff', 'sealed', {}), file('dates.txt', 'sealed', {})], { clearance: 3, mtime: '2026-11-01' }),
+      ],
+      { mtime: '2026-11-02' },
+    ),
+    dir(
+      'ledger',
+      [
+        file('README', LEDGER_README, { mtime: '2019-04-30' }),
+        dir(
+          'docs',
+          DOCUMENTS.map((d) => file(`${d.id}.txt`, `@doc:${d.id}`, { clearance: d.clearance, mtime: d.date.slice(0, 10) })),
+          { mtime: '2026-12-01' },
+        ),
+        dir('.lacunae', [file('open.list', 'sealed')], { clearance: 4, hidden: true, mtime: '????-??-??' }),
+      ],
+      { mtime: '2026-12-01' },
+    ),
+    dir('tmp', [file('core.1104', CORE_DUMP, { corrupted: true, mtime: '2026-03-01' })], { mtime: '2026-03-01' }),
+    dir(
+      'var',
+      [
+        dir(
+          'log',
+          [
+            file('boot.log', bootLog, { mtime: 'now' }),
+            file('auth.log', authLog, { mtime: 'now' }),
+            file('axiom.log', AXIOM_LOG, { clearance: 2, mtime: '2026-12-02' }),
+          ],
+          { mtime: 'now' },
+        ),
+        dir('spool', [dir('warden', [file('README', 'sealed')], { clearance: 5, hidden: true, mtime: '1983-11-07' })], { mtime: '1983-11-07' }),
+      ],
+      { mtime: '2026-12-02' },
+    ),
+  ]);
+}

@@ -1,13 +1,18 @@
 import type { AppManifest } from '../os/apps';
+import { archiveApp } from './archive';
 import { klogApp } from './klog';
 import { sessionApp } from './session';
 import { configApp } from './settings';
+import { terminalApp } from './terminal';
+
+export { TerminalView } from './terminal';
+export type { TerminalHandle } from './terminal';
 
 /**
  * The application registry. The OS discovers programs only through this list;
  * applications never import one another.
  */
-export const APPS: readonly AppManifest[] = [sessionApp, klogApp, configApp];
+export const APPS: readonly AppManifest[] = [terminalApp, archiveApp, sessionApp, klogApp, configApp];
 
 export interface Placement {
   readonly id: string;
@@ -17,6 +22,7 @@ export interface Placement {
 
 /** Opened on an operator's first link, in this order (the last one ends up focused). */
 export const FIRST_RUN: readonly Placement[] = [
-  { id: 'klog', at: { x: 0.42, y: 0.52, w: 0.5, h: 0.4 } },
-  { id: 'sysstat', at: { x: 0.08, y: 0.1, w: 0.27, h: 0.48 } },
+  { id: 'klog', at: { x: 0.62, y: 0.6, w: 0.35, h: 0.34 } },
+  { id: 'sysstat', at: { x: 0.69, y: 0.06, w: 0.28, h: 0.5 } },
+  { id: 'terminal', at: { x: 0.04, y: 0.08, w: 0.56, h: 0.6 } },
 ];

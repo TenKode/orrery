@@ -1,10 +1,28 @@
 import { createContext, useCallback, useContext, useRef, useSyncExternalStore } from 'react';
 import type { NvramData, SimState } from '../engine';
+import type { AppManifest } from './apps';
 import type { System } from './host';
 
 const SystemContext = createContext<System | null>(null);
 
 export const SystemProvider = SystemContext.Provider;
+
+/** OS services that applications may call. Provided by the Shell. */
+export interface OsServices {
+  readonly apps: readonly AppManifest[];
+  openApp(id: string): void;
+  reboot(): void;
+  purge(): void;
+}
+
+const OsContext = createContext<OsServices | null>(null);
+export const OsProvider = OsContext.Provider;
+
+export function useOs(): OsServices {
+  const s = useContext(OsContext);
+  if (!s) throw new Error('useOs outside OsProvider');
+  return s;
+}
 
 export function useSystem(): System {
   const s = useContext(SystemContext);

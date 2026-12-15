@@ -2,14 +2,15 @@ import { expect, test } from '@playwright/test';
 
 // Each test gets a fresh browser context, so storage starts empty.
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?noboot');
   await settle(page);
 });
 
 /** Waits for window-open animations: a window is clipped (and not hit-testable) while it draws in. */
 async function settle(page: import('@playwright/test').Page) {
   await page.locator('.win').first().waitFor();
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  // Only the desktop sweep and window draw-in; the terminal cursor blinks forever.
+  await page.evaluate(() => Promise.all([...document.querySelectorAll('.win, .os-arrive')].flatMap((w) => w.getAnimations()).map((a) => a.finished)));
 }
 
 /** Writes storage from a same-origin page that does not run the OS, so no unload handler can overwrite it. */
@@ -17,10 +18,11 @@ async function seedStorage(page: import('@playwright/test').Page, key: string, v
   await page.route('**/__blank', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>blank</title>' }));
   await page.goto('/__blank');
   await page.evaluate(([k, v]) => localStorage.setItem(k!, v!), [key, value]);
-  await page.goto('/');
+  await page.goto('/?noboot');
 }
 
-test('first link opens the session monitor and kernel log', async ({ page }) => {
+test('first link opens the terminal, session monitor and kernel log', async ({ page }) => {
+  await expect(page.locator('[data-app="terminal"]')).toBeVisible();
   await expect(page.locator('.sysbar')).toContainText(/OQC-[A-Z]{2}-\d{3}-\d{2}/);
   await expect(page.locator('[data-app="sysstat"]')).toBeVisible();
   await expect(page.locator('[data-app="klog"]')).toBeVisible();
@@ -68,6 +70,7 @@ test('keyboard: run menu launches an app, Alt+W closes it', async ({ page }) => 
   await page.keyboard.press('Alt+KeyR');
   await expect(page.locator('.launcher')).toBeVisible();
   await page.locator('.launcher-item', { hasText: 'Config' }).click();
+  await settle(page);
   await expect(page.locator('[data-app="config"]')).toBeVisible();
   await page.keyboard.press('Alt+KeyW');
   await expect(page.locator('[data-app="config"]')).toHaveCount(0);

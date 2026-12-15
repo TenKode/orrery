@@ -1,0 +1,105 @@
+.term {
+  height: 100%;
+  background: var(--bg-0);
+  cursor: text;
+}
+.term-scroll {
+  height: 100%;
+  overflow-y: auto;
+  padding: 8px 10px 10px;
+}
+.term-line {
+  white-space: pre-wrap;
+  word-break: break-word;
+  min-height: 1.45em;
+}
+.t-normal {
+  color: var(--ink);
+}
+.t-dim {
+  color: var(--ink-dim);
+}
+.t-hi {
+  color: var(--ink-hi);
+}
+.t-warn {
+  color: var(--ink-hi);
+}
+.t-warn::before {
+  content: '';
+}
+.t-crit {
+  color: var(--alert);
+}
+.term-line.cmd {
+  margin-top: 4px;
+}
+.term-input {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  white-space: pre;
+  color: var(--ink-hi);
+}
+.term-input.busy .term-cursor {
+  visibility: hidden;
+}
+.term-prompt {
+  color: var(--ink-dim);
+  flex: none;
+}
+.term-typed {
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.term-cursor {
+  background: var(--ink-hi);
+  color: var(--bg-0);
+  animation: cursor-blink 1.06s steps(1, end) infinite;
+}
+.term-cursor.idle {
+  background: transparent;
+  color: inherit;
+  outline: 1px solid var(--ink-dim);
+  outline-offset: -1px;
+  animation: none;
+}
+/* Under load the cursor skips blinks, like a terminal whose host is falling behind. */
+.term-cursor.stutter {
+  animation: cursor-stutter 2.12s steps(1, end) infinite;
+}
+@keyframes cursor-blink {
+  50% {
+    background: transparent;
+    color: inherit;
+  }
+}
+@keyframes cursor-stutter {
+  25%,
+  37% {
+    background: transparent;
+    color: inherit;
+  }
+  50%,
+  62% {
+    background: var(--ink-hi);
+  }
+  75% {
+    background: transparent;
+    color: inherit;
+  }
+}
+[data-motion='reduced'] .term-cursor {
+  animation: none;
+}
+.term-capture {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+}

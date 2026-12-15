@@ -1,0 +1,275 @@
+.boot {
+  position: fixed;
+  inset: 0;
+  z-index: 2147400000;
+  background: var(--bg-0);
+  color: var(--ink);
+  padding: 28px 36px;
+  overflow: hidden;
+  cursor: none;
+}
+.boot-col {
+  max-width: 860px;
+  height: calc(100% - 40px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+}
+.boot-col > div {
+  flex: none;
+}
+.boot-line {
+  display: flex;
+  gap: 12px;
+  white-space: pre;
+  line-height: 1.55;
+}
+.boot-line.hi {
+  color: var(--ink-hi);
+  margin-top: 6px;
+}
+.boot-line.dim {
+  color: var(--ink-dim);
+}
+.boot-line.warn {
+  color: var(--ink-hi);
+}
+.boot-line.glitch {
+  color: var(--ink-faint);
+  animation: boot-glitch 120ms steps(2) 4;
+}
+@keyframes boot-glitch {
+  50% {
+    transform: translateX(3px);
+    opacity: 0.3;
+  }
+}
+.boot-status {
+  margin-left: auto;
+  min-width: 90px;
+  text-align: right;
+  color: var(--ink-hi);
+}
+.boot-status::before {
+  content: '[ ';
+  color: var(--ink-dim);
+}
+.boot-status::after {
+  content: ' ]';
+  color: var(--ink-dim);
+}
+.boot-status.pending {
+  color: var(--ink-dim);
+  text-align: left;
+}
+.boot-status.warn {
+  color: var(--ink-dim);
+}
+.boot-mem {
+  margin: 8px 0 4px;
+  font-size: var(--fs-meta);
+}
+.boot-mem-row {
+  display: grid;
+  grid-template-columns: 64px 110px 300px 1fr;
+  gap: 12px;
+  color: var(--ink-faint);
+}
+.boot-mem-row.active {
+  color: var(--ink-hi);
+}
+.boot-mem-row.done {
+  color: var(--ink-dim);
+}
+.boot-mem-cells {
+  letter-spacing: 1px;
+}
+.boot-chan {
+  margin: 8px 0;
+  font-size: var(--fs-meta);
+}
+.boot-chan-svg {
+  width: 520px;
+  height: 70px;
+  display: block;
+}
+.boot-chan-svg rect,
+.boot-chan-svg line {
+  fill: none;
+  stroke: var(--ink-dim);
+  stroke-width: 1;
+}
+.boot-chan-svg line {
+  stroke: var(--ink-hi);
+  stroke-dasharray: 3 3;
+}
+.boot-chan-svg text {
+  fill: var(--ink);
+  font-family: var(--font);
+  font-size: 10px;
+  text-anchor: middle;
+  letter-spacing: 0.08em;
+}
+.boot-chan-svg text.ok {
+  fill: var(--ink-hi);
+}
+.boot-fp {
+  color: var(--ink-hi);
+  letter-spacing: 0.04em;
+}
+.boot-fp span {
+  color: var(--ink-dim);
+  display: inline-block;
+  width: 40px;
+}
+.boot-auth {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-mid);
+  width: 560px;
+}
+.boot-auth-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 28px;
+}
+.boot-auth-label {
+  width: 80px;
+  font-size: var(--fs-meta);
+  color: var(--ink-dim);
+  letter-spacing: var(--track-label);
+}
+.boot-auth-field {
+  font-size: 20px;
+  color: var(--ink-hi);
+  letter-spacing: 0.08em;
+}
+.boot-caret {
+  animation: cursor-blink 1.06s steps(1, end) infinite;
+}
+.boot-trace {
+  width: 440px;
+  height: 56px;
+}
+.boot-trace polyline {
+  fill: none;
+  stroke: var(--ink-hi);
+  stroke-width: 1;
+}
+.boot-trace .axis {
+  stroke: var(--line-mid);
+}
+.boot-auth-result {
+  margin-top: 6px;
+  font-size: var(--fs-meta);
+  letter-spacing: 0.2em;
+  color: var(--ink-dim);
+  min-height: 18px;
+}
+.boot-auth-result.on {
+  color: var(--bg-0);
+  background: var(--ink-hi);
+  display: inline-block;
+  padding: 0 8px;
+}
+.boot-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 6px 14px;
+  border: 2px solid var(--ink-hi);
+  color: var(--ink-hi);
+  font-size: 18px;
+  letter-spacing: 0.3em;
+  animation: boot-stamp 220ms steps(3, end);
+}
+.boot-stamp-lvl {
+  background: var(--ink-hi);
+  color: var(--bg-0);
+  padding: 0 6px;
+  letter-spacing: 0.1em;
+}
+@keyframes boot-stamp {
+  from {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+.boot-mark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  background: var(--bg-0);
+  gap: 6px;
+}
+.boot-mark svg {
+  width: 460px;
+  height: 184px;
+}
+.boot-mark ellipse,
+.boot-mark rect {
+  fill: none;
+  stroke: var(--ink-hi);
+  stroke-width: 0.8;
+}
+.boot-mark-word {
+  font-size: 28px;
+  letter-spacing: 0.6em;
+  margin-right: -0.6em;
+  color: var(--ink-hi);
+  font-weight: 700;
+}
+.boot-mark-sub {
+  font-size: var(--fs-meta);
+  letter-spacing: 0.3em;
+  color: var(--ink-dim);
+}
+.boot-foot {
+  position: absolute;
+  left: 36px;
+  bottom: 22px;
+  font-size: var(--fs-meta);
+  color: var(--ink-faint);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+}
+
+/* Desktop arrival: a raster sweep from the top. */
+.os-arrive {
+  animation: os-arrive 420ms steps(12, end);
+}
+@keyframes os-arrive {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@media (max-width: 899px) {
+  .boot {
+    padding: 14px;
+    font-size: 10px;
+  }
+  .boot-mem-row {
+    grid-template-columns: 48px 1fr;
+  }
+  .boot-mem-cells,
+  .boot-mem-addr {
+    display: none;
+  }
+  .boot-auth,
+  .boot-chan-svg,
+  .boot-trace {
+    width: 100%;
+  }
+  .boot-line {
+    white-space: pre-wrap;
+  }
+}

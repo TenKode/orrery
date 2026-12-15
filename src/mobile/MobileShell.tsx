@@ -1,35 +1,62 @@
+import { useCallback, useRef } from 'react';
+import { TerminalView } from '../apps';
+import type { TerminalHandle } from '../apps';
 import { CLEARANCE_NAMES } from '../engine';
 import { useSim } from '../os/system';
 import './mobile.css';
 
-/**
- * Handheld link. Phase 2 replaces the body with the touch terminal; until then the
- * device is told, in-fiction, that only a console session is permitted.
- */
+const VERBS: readonly { label: string; insert: string }[] = [
+  { label: 'help', insert: 'help' },
+  { label: 'ls -a', insert: 'ls -a ' },
+  { label: 'cd', insert: 'cd ' },
+  { label: 'cat', insert: 'cat ' },
+  { label: 'archive', insert: 'archive ' },
+  { label: 'status', insert: 'status' },
+  { label: 'clearance', insert: 'clearance' },
+  { label: '/', insert: '/' },
+  { label: '..', insert: '..' },
+];
+
+/** Handheld link: the terminal alone, with a touch command bar. */
 export function MobileShell() {
   const operator = useSim((s) => s.operator);
   const clearance = useSim((s) => s.clearance);
-  const recent = useSim((s) => s.log.slice(-8));
+  const handle = useRef<TerminalHandle | null>(null);
+  const onReady = useCallback((h: TerminalHandle) => {
+    handle.current = h;
+  }, []);
+
   return (
     <div className="mob">
       <div className="mob-head">
-        <span>ORRERY/K 7.3.1-q4</span>
-        <span>HANDHELD LINK</span>
+        <span>ORRERY · HANDHELD</span>
+        <span>
+          {operator} · C{clearance} {CLEARANCE_NAMES[clearance]}
+        </span>
       </div>
-      <div className="mob-body">
-        <p>
-          OPERATOR {operator} · C{clearance} {CLEARANCE_NAMES[clearance]}
-        </p>
-        <p>Remote handheld terminals are restricted to console sessions. Graphical workstation access requires a display of at least 900 columns.</p>
-        <p className="mob-dim">Console service starting…</p>
-        <div className="mob-log">
-          {recent.map((e) => (
-            <div key={e.seq}>
-              {e.src}: {e.text}
-            </div>
+      <div className="mob-term">
+        <TerminalView focused onReady={onReady} />
+      </div>
+      <nav className="mob-bar" aria-label="Command shortcuts">
+        <div className="mob-verbs">
+          {VERBS.map((v) => (
+            <button key={v.label} type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => handle.current?.insert(v.insert)}>
+              {v.label}
+            </button>
           ))}
         </div>
-      </div>
+        <div className="mob-keys">
+          <button type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => handle.current?.historyUp()} aria-label="Previous command">
+            HIST
+          </button>
+          <button type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => handle.current?.tab()} aria-label="Complete">
+            TAB
+          </button>
+          <button type="button" className="go" onPointerDown={(e) => e.preventDefault()} onClick={() => handle.current?.submit()} aria-label="Run command">
+            RUN
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }

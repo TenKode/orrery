@@ -52,6 +52,8 @@ export interface SimState {
   readonly cpuHistory: readonly number[];
   readonly log: readonly LogEntry[];
   readonly logSeq: number;
+  /** A pending AXIOM clearance review, resolved when the tick reaches `due`. */
+  readonly review: { readonly level: ClearanceLevel; readonly due: number } | null;
 }
 
 export interface EngineInit {
@@ -67,4 +69,8 @@ export interface EngineInit {
 /** Intents are the only way views change the simulation. */
 export type Intent =
   | { readonly type: 'log'; readonly src: string; readonly text: string; readonly level?: LogLevel }
-  | { readonly type: 'flag'; readonly flag: string };
+  | { readonly type: 'flag'; readonly flag: string }
+  /** Ask AXIOM to review the operator for the next level. Ignored unless criteria are met. */
+  | { readonly type: 'clearance/request' }
+  /** An attempt to open material above clearance. Logged and counted. */
+  | { readonly type: 'access/denied'; readonly target: string };
