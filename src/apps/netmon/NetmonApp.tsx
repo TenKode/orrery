@@ -217,6 +217,7 @@ function TopologyView(props: { load: readonly number[]; status: readonly string[
     const { w, h } = size;
     const at = (i: number) => LAYOUT[i] ?? { x: 0, y: 0 };
     for (const l of topo.links) {
+      if (status[l.a] === 'hidden' || status[l.b] === 'hidden') continue;
       const a = at(l.a);
       const b = at(l.b);
       const off = ['down', 'unreachable', 'maint'].includes(status[l.a] ?? '') || ['down', 'unreachable', 'maint'].includes(status[l.b] ?? '');
@@ -233,6 +234,7 @@ function TopologyView(props: { load: readonly number[]; status: readonly string[
     for (const n of topo.nodes) {
       const p = at(n.index);
       const st = status[n.index];
+      if (st === 'hidden') continue;
       const r = n.kind === 'core' ? 3 : n.kind === 'relay' ? 1.5 : 2.5;
       const dark = st === 'down' || st === 'unreachable';
       ctx.fillStyle = dark ? INK.bg : n.kind === 'relay' ? INK.dim : INK.ink;
@@ -255,7 +257,7 @@ function TopologyView(props: { load: readonly number[]; status: readonly string[
       }
     });
     const node = topo.nodes[best];
-    if (node) props.onNode(node.id);
+    if (node && status[node.index] !== 'hidden') props.onNode(node.id);
   };
   return (
     <div className="nmon-graph" ref={box}>

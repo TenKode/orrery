@@ -16,7 +16,7 @@ type SortKey = 'pid' | 'owner' | 'cpu' | 'mem' | 'name';
 const BLOCK_MIB = 128;
 const BLOCKS = MEM_TOTAL_MIB / BLOCK_MIB;
 /** Shade per owner, so the memory map reads like an allocation chart without colour. */
-const OWNER_SHADE: Readonly<Record<ProcOwner, number>> = { root: 0x8a, SIGHT: 0xd0, LEDGER: 0xb0, CHORUS: 0x70, FOUNDRY: 0xe8, AXIOM: 0x5a, DIRECTORATE: 0x9c, none: 0xff };
+const OWNER_SHADE: Readonly<Record<ProcOwner, number>> = { root: 0x8a, SIGHT: 0xd0, LEDGER: 0xb0, CHORUS: 0x70, FOUNDRY: 0xe8, AXIOM: 0x5a, DIRECTORATE: 0x9c, none: 0xff, unknown: 0xff };
 const KERNEL_MIB = 2600;
 
 /**
@@ -87,7 +87,7 @@ export function DiagApp(_props: AppProps) {
     engine.dispatch({ type: 'proc/kill', pid });
   };
 
-  const sites = topo.nodes.filter((n) => n.kind !== 'relay');
+  const sites = topo.nodes.filter((n) => n.kind !== 'relay' && status[n.index] !== 'hidden');
   const relays = topo.nodes.filter((n) => n.kind === 'relay');
   const relaysUp = relays.filter((n) => status[n.index] === 'up' || status[n.index] === 'degraded').length;
 

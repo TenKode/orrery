@@ -48,14 +48,14 @@ function buildFlows(): Flow[] {
   const core = topo.core;
   const flows: Flow[] = [];
   for (const n of topo.nodes) {
-    if (n.index === core) continue;
+    if (n.index === core || n.kind === 'unknown') continue;
     const proto: Proto = n.kind === 'relay' ? 'CTL' : DEPT_PROTO[n.dept];
     flows.push({ src: n.index, dst: core, proto, dept: n.dept, base: ORIGIN_RATE[n.kind], root: core });
   }
   const axm = topo.index('AXM-WATCH');
   if (axm !== undefined) {
     for (const n of topo.nodes) {
-      if (n.index === axm || n.index === core) continue;
+      if (n.index === axm || n.index === core || n.kind === 'unknown') continue;
       flows.push({ src: axm, dst: n.index, proto: 'AUD', dept: 'AXIOM', base: 0.35, root: axm });
     }
   }
@@ -83,6 +83,7 @@ export function emptyNet(): NetState {
     linkLoad: topo.links.map(() => 0),
     linkLatency: topo.links.map((l) => l.baseLatency),
     deptMbps: Object.fromEntries(DEPARTMENTS.map((d) => [d, 0])) as Record<Department, number>,
+    foreignMbps: 0,
     totalMbps: 0,
     lostMbps: 0,
     throughput: [],
@@ -146,22 +147,51 @@ export function isolatedSet(flags: readonly string[]): Set<number> {
   return out;
 }
 
-/** Route trees for the current blocked set. Exposed so `trace` sees exactly what traffic uses. */
-export function treeFrom(root: number, blocked: ReadonlySet<number>): RouteTree {
-  const key = [...blocked].sort((a, b) => a - b).join(',');
-  return routes.tree(root, blocked, key);
+/** What routing must avoid right now: dark nodes and cut links. */
+export interface Routing {
+  readonly nodes: ReadonlySet<number>;
+  readonly links: ReadonlySet<number>;
+  readonly key: string;
 }
 
-export function blockedOf(s: { readonly flags: readonly string[]; readonly net: { readonly maint: NetState['maint'] } }): Set<number> {
-  const b = isolatedSet(s.flags);
-  if (s.net.maint) b.add(s.net.maint.node);
-  return b;
+function routingOf(nodes: ReadonlySet<number>, links: ReadonlySet<number>): Routing {
+  const key = `${[...nodes].sort((a, b) => a - b).join(',')}/${[...links].sort((a, b) => a - b).join(',')}`;
+  return { nodes, links, key };
+}
+
+/** Route trees for the current routing. Exposed so `trace` sees exactly what traffic uses. */
+export function treeFrom(root: number, r: Routing): RouteTree {
+  return routes.tree(root, r.nodes, r.key, r.links);
+}
+
+/** Unregistered nodes currently carrying traffic, by node index. */
+export function revealedNodes(s: { readonly world: { readonly active: readonly { readonly kind: string; readonly node?: number }[] } }): Set<number> {
+  const out = new Set<number>();
+  for (const e of s.world.active) if (e.kind === 'unknown-node' && e.node !== undefined) out.add(e.node);
+  return out;
+}
+
+const UNKNOWN_NODES = topo.nodes.filter((n) => n.kind === 'unknown').map((n) => n.index);
+
+/** Routing as the network sees it in a given state (isolation, maintenance, hidden nodes, cut links). */
+export function blockedOf(s: {
+  readonly flags: readonly string[];
+  readonly net: { readonly maint: NetState['maint'] };
+  readonly world: { readonly active: readonly { readonly kind: string; readonly node?: number; readonly links?: readonly number[] }[] };
+}): Routing {
+  const nodes = isolatedSet(s.flags);
+  if (s.net.maint) nodes.add(s.net.maint.node);
+  const shown = revealedNodes(s);
+  for (const u of UNKNOWN_NODES) if (!shown.has(u)) nodes.add(u);
+  const links = new Set<number>();
+  for (const e of s.world.active) if (e.kind === 'comms') for (const li of e.links ?? []) links.add(li);
+  return routingOf(nodes, links);
 }
 
 /** Path for a flow, oriented from src to dst; empty when there is no route. */
-export function flowPath(f: Flow, blocked: ReadonlySet<number>): number[] {
-  if (blocked.has(f.src) || blocked.has(f.dst)) return [];
-  const p = pathTo(treeFrom(f.root, blocked), f.root === f.dst ? f.src : f.dst);
+export function flowPath(f: { readonly src: number; readonly dst: number; readonly root: number }, r: Routing): number[] {
+  if (r.nodes.has(f.src) || r.nodes.has(f.dst)) return [];
+  const p = pathTo(treeFrom(f.root, r), f.root === f.dst ? f.src : f.dst);
   return f.root === f.dst ? p.reverse() : p;
 }
 
@@ -180,17 +210,37 @@ const scratchDept = new Float64Array(DEPARTMENTS.length);
 const scratchRate = new Float64Array(FLOWS.length);
 const driverOn = new Float64Array(DEPARTMENTS.length);
 
-/** Paths and link lists for every flow under a blocked set, cached: routes change only when nodes do. */
-function planFor(blocked: ReadonlySet<number>): FlowPlan {
-  const key = [...blocked].sort((a, b) => a - b).join(',');
-  let plan = plans.get(key);
+/** Paths and link lists for every flow under a routing, cached: routes change only when nodes or links do. */
+function planFor(r: Routing): FlowPlan {
+  let plan = plans.get(r.key);
   if (!plan) {
     if (plans.size > 128) plans.clear();
-    const paths = FLOWS.map((f) => Object.freeze(flowPath(f, blocked)));
+    const paths = FLOWS.map((f) => Object.freeze(flowPath(f, r)));
     plan = { paths, links: paths.map((p) => Object.freeze(linksOf(topo, p))) };
-    plans.set(key, plan);
+    plans.set(r.key, plan);
   }
   return plan;
+}
+
+/** Traffic added by events: transmissions, breaches, unregistered nodes. A null dept is foreign. */
+export interface ExtraFlow {
+  readonly src: number;
+  readonly dst: number;
+  readonly proto: Proto;
+  readonly dept: Department | null;
+  readonly rate: number;
+  readonly flags: string;
+}
+
+export function extraFlows(s: { readonly world: { readonly active: readonly { readonly kind: string; readonly node?: number }[] } }): ExtraFlow[] {
+  const out: ExtraFlow[] = [];
+  for (const e of s.world.active) {
+    if (e.node === undefined) continue;
+    if (e.kind === 'transmission') out.push({ src: e.node, dst: topo.core, proto: 'XMT', dept: 'SIGHT', rate: 18, flags: 'XMT CARRIER' });
+    else if (e.kind === 'breach') out.push({ src: e.node, dst: topo.core, proto: 'UNK', dept: null, rate: 26, flags: 'FOREIGN' });
+    else if (e.kind === 'unknown-node') out.push({ src: e.node, dst: topo.core, proto: 'UNK', dept: null, rate: 12, flags: 'UNREGISTERED' });
+  }
+  return out;
 }
 
 const SIZE: Readonly<Record<Proto, readonly [number, number]>> = {
@@ -202,6 +252,8 @@ const SIZE: Readonly<Record<Proto, readonly [number, number]>> = {
   CTL: [64, 64],
   T11: [64, 256],
   PRC: [4096, 4096],
+  XMT: [512, 2048],
+  UNK: [64, 1400],
 };
 
 /** Mean ticks between precursor captures (about 2.5 minutes). */
@@ -211,17 +263,18 @@ export function tickNetwork(d: Draft, rng: Rng, alive: ReadonlySet<string>): voi
   const n = d.net;
   const isolated = isolatedSet(d.flags);
   tickMaintenance(d, n, isolated);
-  const blocked = new Set(isolated);
-  if (n.maint) blocked.add(n.maint.node);
+  const routing = blockedOf(d);
+  const blocked = routing.nodes;
 
   const nodeMbps = scratchNode.fill(0);
   const linkMbps = scratchLink.fill(0);
   const dept = scratchDept.fill(0);
   const rates = scratchRate;
   let total = 0;
+  let baseTotal = 0;
   let lost = 0;
   const t = d.tick / 120;
-  const plan = planFor(blocked);
+  const plan = planFor(routing);
   const ctlOn = alive.has('netd');
   for (let k = 0; k < DEPARTMENTS.length; k++) driverOn[k] = alive.has(DEPT_DRIVER[DEPARTMENTS[k] ?? 'SIGHT']) ? 1 : 0.04;
 
@@ -240,6 +293,7 @@ export function tickNetwork(d: Draft, rng: Rng, alive: ReadonlySet<string>): voi
     }
     rates[i] = offered;
     total += offered;
+    baseTotal += offered;
     dept[di] = (dept[di] ?? 0) + offered;
     for (let j = 0; j < path.length; j++) {
       const v = path[j] ?? 0;
@@ -252,13 +306,35 @@ export function tickNetwork(d: Draft, rng: Rng, alive: ReadonlySet<string>): voi
     }
   }
 
-  const reach = treeFrom(topo.core, blocked);
+  // Event traffic, routed like any other.
+  let foreign = 0;
+  const extras = extraFlows(d);
+  const extraPaths: (readonly number[])[] = [];
+  for (const x of extras) {
+    const path = flowPath({ src: x.src, dst: x.dst, root: x.dst }, routing);
+    extraPaths.push(path);
+    if (path.length === 0) {
+      lost += x.rate;
+      continue;
+    }
+    total += x.rate;
+    if (x.dept) {
+      const k = DEPARTMENTS.indexOf(x.dept);
+      dept[k] = (dept[k] ?? 0) + x.rate;
+    } else foreign += x.rate;
+    for (const v of path) nodeMbps[v] = (nodeMbps[v] ?? 0) + x.rate;
+    for (const li of linksOf(topo, path)) linkMbps[li] = (linkMbps[li] ?? 0) + x.rate;
+  }
+
+  const reach = treeFrom(topo.core, routing);
   for (const node of topo.nodes) {
     const i = node.index;
     const load = (nodeMbps[i] ?? 0) / node.capacity;
     n.nodeLoad[i] = load;
     n.nodeStatus[i] = isolated.has(i)
       ? 'down'
+      : node.kind === 'unknown' && blocked.has(i)
+        ? 'hidden'
       : n.maint?.node === i
         ? 'maint'
         : !Number.isFinite(reach.cost[i] ?? Infinity)
@@ -283,6 +359,7 @@ export function tickNetwork(d: Draft, rng: Rng, alive: ReadonlySet<string>): voi
     FOUNDRY: dept[4] ?? 0,
     AXIOM: dept[5] ?? 0,
   };
+  n.foreignMbps = foreign;
   n.totalMbps = total;
   n.lostMbps = lost;
   n.throughput.push(total);
@@ -296,8 +373,16 @@ export function tickNetwork(d: Draft, rng: Rng, alive: ReadonlySet<string>): voi
     }
   }
 
-  emitPackets(d, rng, rates, plan, total);
-  if (alive.has('sightrecv') && rng.chance(PRC_RATE)) capturePrecursor(d, rng, blocked);
+  emitPackets(d, rng, rates, plan, baseTotal);
+  extras.forEach((x, k) => {
+    const path = extraPaths[k] ?? [];
+    // About one packet a second per event flow, so it stands out without flooding the capture.
+    if (path.length > 0 && rng.chance(0.25)) {
+      const [lo, hi] = SIZE[x.proto];
+      pushPacket(n, { seq: 0, tick: d.tick, time: d.time, src: x.src, dst: x.dst, proto: x.proto, size: rng.int(lo, hi), flags: x.flags, path, latency: pathLatency(path, n) });
+    }
+  });
+  if (alive.has('sightrecv') && rng.chance(PRC_RATE)) capturePrecursor(d, rng, routing);
 }
 
 function pathLatency(path: readonly number[], n: NetDraft, links: readonly number[] = linksOf(topo, path)): number {
@@ -339,10 +424,10 @@ function pushPacket(n: NetDraft, p: Packet): void {
   if (n.packets.length > PACKET_CAPACITY * 2) n.packets.splice(0, n.packets.length - PACKET_CAPACITY);
 }
 
-function capturePrecursor(d: Draft, rng: Rng, blocked: ReadonlySet<number>): void {
+function capturePrecursor(d: Draft, rng: Rng, routing: Routing): void {
   const n = d.net;
-  const tree = treeFrom(topo.core, blocked);
-  const stations = topo.nodes.filter((x) => x.kind === 'station' && !blocked.has(x.index) && Number.isFinite(tree.cost[x.index] ?? Infinity));
+  const tree = treeFrom(topo.core, routing);
+  const stations = topo.nodes.filter((x) => x.kind === 'station' && !routing.nodes.has(x.index) && Number.isFinite(tree.cost[x.index] ?? Infinity));
   if (stations.length === 0) return;
   const st = rng.pick(stations);
   const path = Object.freeze(pathTo(tree, st.index).reverse());

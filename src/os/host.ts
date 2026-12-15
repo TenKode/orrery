@@ -1,5 +1,8 @@
 import type { LoadOutcome, NvramData } from '../engine';
-import { Engine, EngineClock, Nvram } from '../engine';
+import { Engine, EngineClock, MAX_CATCHUP_TICKS, Nvram, TICK_MS } from '../engine';
+
+/** Absences shorter than this are not replayed as an away stretch. */
+const AWAY_MIN_MS = 60_000;
 
 /**
  * Boots the simulation in a browser: loads NVRAM, starts the engine and its clock,
@@ -47,6 +50,10 @@ export function startSystem(): System {
     clear: (h) => window.clearTimeout(h as number),
   });
   const outcome = nvram.loaded.outcome;
+  // The world kept running while the operator was gone; replay up to 30 minutes of it before the link opens.
+  const prevSeen = nvram.get().lastSeen;
+  const gone = outcome.kind === 'fresh' ? 0 : now - prevSeen;
+  const absentTicks = gone > AWAY_MIN_MS ? Math.min(MAX_CATCHUP_TICKS, Math.floor(gone / TICK_MS)) : 0;
   nvram.update((d) => ({ ...d, sessions: d.sessions + 1, lastSeen: now }));
   const data = nvram.get();
 
@@ -58,6 +65,7 @@ export function startSystem(): System {
     clearance: data.clearance,
     flags: data.flags,
     startTime: now,
+    absentTicks,
   });
   logStartup(engine, data, outcome, store !== null);
 
@@ -86,7 +94,11 @@ export function startSystem(): System {
       nvram.update((d) => ({ ...d, lastSeen: Date.now() }));
       nvram.flush();
     } else {
-      clock.resume();
+      const ticks = clock.resume();
+      if (ticks * TICK_MS > AWAY_MIN_MS) {
+        const t = engine.getState().time;
+        engine.dispatch({ type: 'away', from: t - ticks * TICK_MS, to: t });
+      }
     }
   };
   const onUnload = () => {

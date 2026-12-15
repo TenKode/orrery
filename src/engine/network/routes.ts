@@ -17,7 +17,7 @@ export interface RouteTree {
 /** Per-hop switching delay, ms. Also biases routing towards fewer hops. */
 export const HOP_MS = 0.35;
 
-export function shortestTree(topo: Topology, root: number, passable: (node: number) => boolean): RouteTree {
+export function shortestTree(topo: Topology, root: number, passable: (node: number) => boolean, linkOk: (link: number) => boolean = () => true): RouteTree {
   const n = topo.nodes.length;
   const cost = new Array<number>(n).fill(Infinity);
   const prev = new Array<number>(n).fill(-1);
@@ -40,7 +40,7 @@ export function shortestTree(topo: Topology, root: number, passable: (node: numb
     done[v] = true;
     for (const li of topo.adj[v] ?? []) {
       const l = topo.links[li];
-      if (!l) continue;
+      if (!l || !linkOk(li)) continue;
       const w = l.a === v ? l.b : l.a;
       if (done[w] || !passable(w)) continue;
       const c = best + l.baseLatency + HOP_MS;
@@ -86,12 +86,12 @@ export class RouteCache {
   private readonly trees = new Map<string, RouteTree>();
   constructor(private readonly topo: Topology) {}
 
-  tree(root: number, blocked: ReadonlySet<number>, key: string): RouteTree {
+  tree(root: number, blocked: ReadonlySet<number>, key: string, cut: ReadonlySet<number> = new Set()): RouteTree {
     const k = `${root}|${key}`;
     let t = this.trees.get(k);
     if (!t) {
       if (this.trees.size > 256) this.trees.clear();
-      t = shortestTree(this.topo, root, (v) => !blocked.has(v));
+      t = shortestTree(this.topo, root, (v) => !blocked.has(v), (li) => !cut.has(li));
       this.trees.set(k, t);
     }
     return t;

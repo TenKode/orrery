@@ -32,6 +32,10 @@ export type Lookup =
   | { readonly ok: true; readonly node: FsNode; readonly path: string }
   | { readonly ok: false; readonly error: 'missing' | 'denied' | 'notdir'; readonly path: string; readonly need?: ClearanceLevel };
 
+function exists(n: FsNode, flags: readonly string[]): boolean {
+  return !n.requires || flags.includes(n.requires);
+}
+
 export class Vfs {
   private readonly root: FsDir;
 
@@ -40,7 +44,7 @@ export class Vfs {
     commands: readonly string[],
   ) {
     // Content functions read the live context at read time; the tree shape is fixed per operator.
-    const shapeCtx: FsContext = { operator, home: homeOf(operator), session: 0, firstContact: 0, time: 0, clearance: 1 };
+    const shapeCtx: FsContext = { operator, home: homeOf(operator), session: 0, firstContact: 0, time: 0, clearance: 1, flags: [] };
     this.root = buildFilesystem(shapeCtx, commands);
   }
 
@@ -52,14 +56,14 @@ export class Vfs {
    * Walks to a path. Directories above clearance cannot be entered; a file above clearance
    * is found (so ls can list it) but reports denied when read.
    */
-  lookup(path: string, clearance: ClearanceLevel): Lookup {
+  lookup(path: string, clearance: ClearanceLevel, flags: readonly string[] = []): Lookup {
     const parts = path.split('/').filter(Boolean);
     let node: FsNode = this.root;
     let walked = '';
     for (const part of parts) {
       if (node.kind !== 'dir') return { ok: false, error: 'notdir', path: walked };
       if ((node.clearance ?? 1) > clearance) return { ok: false, error: 'denied', path: walked || '/', need: node.clearance ?? 1 };
-      const next: FsNode | undefined = node.children.find((c) => c.name === part);
+      const next: FsNode | undefined = node.children.find((c) => c.name === part && exists(c, flags));
       walked += '/' + part;
       if (!next) return { ok: false, error: 'missing', path: walked };
       node = next;
@@ -68,8 +72,8 @@ export class Vfs {
   }
 
   /** Children visible to a listing. Hidden entries need `all`. */
-  list(dir: FsDir, all: boolean): FsNode[] {
-    return dir.children.filter((c) => all || !(c.hidden || c.name.startsWith('.')));
+  list(dir: FsDir, all: boolean, flags: readonly string[] = []): FsNode[] {
+    return dir.children.filter((c) => exists(c, flags) && (all || !(c.hidden || c.name.startsWith('.'))));
   }
 
   read(file: FsFile, ctx: FsContext): string {

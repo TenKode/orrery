@@ -324,3 +324,147 @@
   margin: 0;
   color: var(--ink-dim);
 }
+
+/* Status lights that open something. */
+.light-btn {
+  display: inline-flex;
+  padding: 0;
+  color: inherit;
+}
+.light-btn:hover .light {
+  color: var(--ink-hi);
+}
+.light-dot.blink {
+  animation: light-blink 0.9s steps(2, jump-none) infinite;
+}
+@keyframes light-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+:root[data-motion='reduced'] .light-dot.blink {
+  animation: none;
+}
+
+/* Notices: brief, above the taskbar, never over the terminal's input line for long. */
+.notices {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 2147470000;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(440px, 60%);
+  pointer-events: none;
+}
+.notice {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  padding: 5px 8px;
+  text-align: left;
+  background: var(--bg-1);
+  border: 1px solid var(--line-hi);
+  color: var(--ink);
+  animation: notice-in var(--dur) var(--ease);
+}
+.notice:hover {
+  border-color: var(--ink-hi);
+  color: var(--ink-hi);
+}
+.notice.warn {
+  color: var(--ink-hi);
+  border-color: var(--ink-dim);
+}
+.notice.crit {
+  border-color: var(--alert);
+  background: var(--alert-dim);
+  color: var(--ink-hi);
+}
+.notice-t {
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+.notice.crit .notice-t {
+  color: var(--alert);
+}
+@keyframes notice-in {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+}
+
+/* Lockdown: everything but the terminal is suspended under a red wash. */
+.desktop[data-lockdown] .desk-area::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2147460000;
+  background: repeating-linear-gradient(0deg, rgba(208, 52, 44, 0.07) 0 2px, transparent 2px 4px), rgba(74, 21, 18, 0.35);
+  pointer-events: none;
+}
+.desktop[data-lockdown] .win:not([data-app='terminal']) {
+  pointer-events: none;
+  filter: grayscale(1) brightness(0.45);
+}
+.desktop[data-lockdown] .win[data-app='terminal'] {
+  z-index: 2147465000 !important;
+  outline: 1px solid var(--alert);
+}
+.lockdown {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147468000;
+  padding: 8px 18px;
+  border: 1px solid var(--alert);
+  background: var(--bg-0);
+  text-align: center;
+  pointer-events: none;
+}
+.lockdown-word {
+  color: var(--alert);
+  letter-spacing: 0.3em;
+  font-size: var(--fs-title);
+}
+.lockdown-sub {
+  color: var(--ink);
+  font-size: var(--fs-meta);
+}
+.lockdown-sub b {
+  color: var(--ink-hi);
+  font-weight: normal;
+}
+
+/* Memory fault: the picture tears now and then, as a failing frame buffer does. */
+.desktop[data-unstable] .desk-area {
+  animation: tear 7.3s steps(1, end) infinite;
+}
+@keyframes tear {
+  0%,
+  100% {
+    transform: none;
+  }
+  61% {
+    transform: translateX(3px);
+  }
+  61.6% {
+    transform: translateX(-2px) skewX(-0.4deg);
+  }
+  62.2% {
+    transform: none;
+  }
+  88% {
+    transform: translateX(5px) skewX(0.3deg);
+  }
+  88.5% {
+    transform: none;
+  }
+}
+:root[data-motion='reduced'] .desktop[data-unstable] .desk-area {
+  animation: none;
+}

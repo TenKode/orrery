@@ -1,11 +1,13 @@
 import type { FsContext, FsDir, FsNode } from '../../content/types';
-import { getDocument, plainText, renderBody, search } from '../archive';
+import type { ArchiveScope } from '../archive';
+import { getDocument, plainText, readLevel, renderBody, search } from '../archive';
 import { standing } from '../clearance';
 import { fnv1a } from '../rng';
 import type { ClearanceLevel } from '../types';
 import { CLEARANCE_NAMES, CORE_COUNT, MEM_TOTAL_MIB, TICK_MS } from '../types';
 import { normalize, tilde } from '../vfs';
 import { NET_COMMANDS } from './netcommands';
+import { WORLD_COMMANDS } from './worldcommands';
 import { splitFlags } from './parser';
 import type { Command, Io, ShellEnv } from './types';
 
@@ -22,7 +24,11 @@ const lvl = (n: number) => `C${n} ${CLEARANCE_NAMES[n as ClearanceLevel]}`;
 
 export function fsContext(env: ShellEnv): FsContext {
   const s = env.state;
-  return { operator: s.operator, home: env.vfs.home, session: s.session, firstContact: s.firstContact, time: s.time, clearance: s.clearance };
+  return { operator: s.operator, home: env.vfs.home, session: s.session, firstContact: s.firstContact, time: s.time, clearance: s.clearance, flags: s.flags };
+}
+
+export function archiveScope(env: ShellEnv): ArchiveScope {
+  return { world: env.state.world, flags: env.state.flags };
 }
 
 /** Deterministic damage for corrupted files: the same file always breaks the same way. */
@@ -46,12 +52,12 @@ function denied(io: Io, cmd: string, target: string, need: number, flagTarget: s
 
 /** Prints an archive document in terminal form and records the reading. */
 function printDocument(id: string, env: ShellEnv, io: Io): boolean {
-  const doc = getDocument(id);
+  const doc = getDocument(id, archiveScope(env));
   if (!doc) {
     io.err(`archive: no case ${id.toUpperCase()}`);
     return false;
   }
-  const body = renderBody(doc, env.state.clearance);
+  const body = renderBody(doc, readLevel(doc, env.state.clearance, env.state.flags));
   const banner = `${lvl(doc.clearance)} // ${doc.dept} // ${doc.caveat}`;
   io.out(banner, 'hi');
   io.out(`${doc.id}   ${doc.title.toUpperCase()}`, 'hi');
@@ -72,7 +78,7 @@ function printDocument(id: string, env: ShellEnv, io: Io): boolean {
 
 function resolveDir(env: ShellEnv, path: string): { ok: true; dir: FsDir; path: string } | { ok: false; msg: string; need?: number; path: string } {
   const abs = normalize(path, env.cwd, env.vfs.home);
-  const r = env.vfs.lookup(abs, env.state.clearance);
+  const r = env.vfs.lookup(abs, env.state.clearance, env.state.flags);
   if (!r.ok) {
     if (r.error === 'denied') return { ok: false, msg: 'permission denied', need: r.need ?? 1, path: r.path };
     return { ok: false, msg: r.error === 'notdir' ? 'not a directory' : 'no such file or directory', path: abs };
@@ -86,7 +92,7 @@ function listing(env: ShellEnv, io: Io, args: readonly string[], cmd: string): v
   const { flags, rest } = splitFlags(args);
   const target = rest[0] ?? '.';
   const abs = normalize(target, env.cwd, env.vfs.home);
-  const look = env.vfs.lookup(abs, env.state.clearance);
+  const look = env.vfs.lookup(abs, env.state.clearance, env.state.flags);
   if (look.ok && look.node.kind === 'file') {
     io.out(look.node.name);
     return;
@@ -98,7 +104,7 @@ function listing(env: ShellEnv, io: Io, args: readonly string[], cmd: string): v
     return;
   }
   const all = flags.has('a');
-  const entries = env.vfs.list(r.dir, all);
+  const entries = env.vfs.list(r.dir, all, env.state.flags);
   if (all) io.intent({ type: 'flag', flag: `ls-a:${tilde(r.path, env.vfs.home)}` });
   if (entries.length === 0) {
     io.out(all ? '(empty)' : '(empty; hidden entries are not shown)', 'dim');
@@ -177,7 +183,11 @@ const BASE_COMMANDS: readonly Command[] = [
       const dark = s.net.nodeStatus.filter((x) => x === 'down' || x === 'unreachable').length;
       io.out(`  network     ${s.net.totalMbps.toFixed(1).padStart(6)}    Mbit/s, ${s.net.nodeStatus.length} nodes, ${dark} dark${s.net.maint ? ', 1 in maintenance' : ''}`, dark > 0 ? 'warn' : 'normal');
       io.out(`  processes   ${String(s.procs.list.length).padStart(6)}    ${s.procs.respawn.length ? `${s.procs.respawn.length} awaiting watchdog restart` : 'all services running'}`, s.procs.respawn.length ? 'warn' : 'normal');
-      io.out(`  incidents   0 open at your clearance`);
+      const open = s.world.active.filter((e) => e.major).length;
+      const filed = s.world.incidents.filter((i) => i.opened >= s.time - Math.max(0, s.tick) * TICK_MS).length;
+      io.out(`  incidents   ${String(open).padStart(6)}    open, ${filed} filed this session`, open > 0 ? 'crit' : 'normal');
+      const unread = s.world.mail.filter((m) => m.direct && !s.world.read.includes(m.id)).length;
+      if (unread > 0) io.out(`  mail        ${String(unread).padStart(6)}    unread; run 'mail'`, 'hi');
     },
   },
   {
@@ -247,7 +257,7 @@ const BASE_COMMANDS: readonly Command[] = [
       if (args.length === 0) return io.err('cat: missing file operand');
       for (const target of args) {
         const abs = normalize(target, env.cwd, env.vfs.home);
-        const r = env.vfs.lookup(abs, env.state.clearance);
+        const r = env.vfs.lookup(abs, env.state.clearance, env.state.flags);
         if (!r.ok) {
           if (r.error === 'denied') denied(io, 'cat', tilde(r.path, env.vfs.home), r.need ?? 1, `fs:${r.path}`);
           else io.err(`cat: ${target}: no such file or directory`);
@@ -424,7 +434,7 @@ const BASE_COMMANDS: readonly Command[] = [
         printDocument(id, env, io);
         return;
       }
-      const hits = search(args.join(' '), env.state.clearance);
+      const hits = search(args.join(' '), env.state.clearance, archiveScope(env));
       if (hits.length === 0) return io.out('no matching cases.', 'dim');
       io.out(`${hits.length} case${hits.length === 1 ? '' : 's'}:`, 'dim');
       for (const h of hits.slice(0, 12)) {
@@ -462,15 +472,6 @@ const BASE_COMMANDS: readonly Command[] = [
     minClearance: 2,
     run(_args, _env, io) {
       io.err('decrypt: workbench not mounted');
-    },
-  },
-  {
-    name: 'override',
-    usage: 'override <code>',
-    summary: 'force a locked action',
-    minClearance: 4,
-    run(_args, _env, io) {
-      io.err('override: no locked action pending');
     },
   },
   {
@@ -513,18 +514,6 @@ const BASE_COMMANDS: readonly Command[] = [
   },
   // ---- undocumented ----
   {
-    name: 'who',
-    usage: 'who',
-    summary: 'sessions on this host',
-    secret: true,
-    run(_args, env, io) {
-      const t = new Date(env.state.time - Math.max(0, env.state.tick) * TICK_MS);
-      io.out(`${env.state.operator.toLowerCase().padEnd(16)} T-11   ${pad2(t.getUTCHours())}:${pad2(t.getUTCMinutes())}   (this session)`);
-      io.out(`${'warden'.padEnd(16)} T-11   03:11   idle 11s`, 'dim');
-      io.intent({ type: 'flag', flag: 'cmd:who' });
-    },
-  },
-  {
     name: 'ping',
     usage: 'ping <host>',
     summary: 'test reachability',
@@ -562,5 +551,5 @@ const BASE_COMMANDS: readonly Command[] = [
   },
 ];
 
-export const COMMANDS: readonly Command[] = [...BASE_COMMANDS, ...NET_COMMANDS];
+export const COMMANDS: readonly Command[] = [...BASE_COMMANDS, ...NET_COMMANDS, ...WORLD_COMMANDS];
 export const COMMAND_NAMES: readonly string[] = COMMANDS.map((c) => c.name);

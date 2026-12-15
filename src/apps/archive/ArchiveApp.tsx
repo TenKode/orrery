@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ArchiveDocument, DocType } from '../../content/types';
-import type { Paragraph } from '../../engine/archive';
-import { allDocuments, getDocument, renderBody, search } from '../../engine/archive';
+import type { ArchiveScope, Paragraph } from '../../engine/archive';
+import { allDocuments, getDocument, readLevel, renderBody, search } from '../../engine/archive';
 import { CLEARANCE_NAMES } from '../../engine';
 import type { AppProps } from '../../os/apps';
 import { useAppRequest } from '../../os/requests';
@@ -11,9 +11,18 @@ import './archive.css';
 const TYPES: readonly (DocType | 'all')[] = ['all', 'incident', 'directive', 'memo', 'research', 'intercept', 'surveillance', 'register', 'audit', 'dossier'];
 
 /** LEDGERD: the Office archive. Search, filter, read; sealed material shows its header and nothing else. */
+/** Authored cases plus what the running world has filed, and anything LEDGER released early. */
+function useScope(): ArchiveScope {
+  const incidents = useSim((s) => s.world.incidents);
+  const intercepts = useSim((s) => s.world.intercepts);
+  const flags = useSim((s) => s.flags);
+  return useMemo(() => ({ world: { incidents, intercepts }, flags }), [incidents, intercepts, flags]);
+}
+
 export function ArchiveApp(_props: AppProps) {
   const clearance = useSim((s) => s.clearance);
   const flags = useSim((s) => s.flags);
+  const scope = useScope();
   const [query, setQuery] = useState('');
   const [type, setType] = useState<DocType | 'all'>('all');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -24,7 +33,7 @@ export function ArchiveApp(_props: AppProps) {
   const [seenReq, setSeenReq] = useState(0);
   if (req && req.seq !== seenReq) {
     setSeenReq(req.seq);
-    if (getDocument(req.arg)) {
+    if (getDocument(req.arg, scope)) {
       setOpenId(req.arg);
       setTrail([]);
       setQuery('');
@@ -33,12 +42,12 @@ export function ArchiveApp(_props: AppProps) {
   }
 
   const rows = useMemo(() => {
-    const base = query.trim() ? search(query, clearance).map((h) => h.doc) : [...allDocuments()].sort((a, b) => a.id.localeCompare(b.id));
+    const base = query.trim() ? search(query, clearance, scope).map((h) => h.doc) : [...allDocuments(scope)].sort((a, b) => a.id.localeCompare(b.id));
     return type === 'all' ? base : base.filter((d) => d.type === type);
-  }, [query, type, clearance]);
+  }, [query, type, clearance, scope]);
 
   const read = useMemo(() => new Set(flags.filter((f) => f.startsWith('doc:')).map((f) => f.slice(4))), [flags]);
-  const doc = openId ? getDocument(openId) : undefined;
+  const doc = openId ? getDocument(openId, scope) : undefined;
 
   const open = (id: string, fromRef = false) => {
     setTrail((t) => (fromRef && openId ? [...t, openId] : t));
@@ -64,7 +73,7 @@ export function ArchiveApp(_props: AppProps) {
         </div>
         <ul className="arc-list" role="listbox" aria-label="Cases">
           {rows.map((d) => {
-            const sealed = d.clearance > clearance;
+            const sealed = d.clearance > readLevel(d, clearance, flags);
             return (
               <li key={d.id}>
                 <button
@@ -91,6 +100,7 @@ export function ArchiveApp(_props: AppProps) {
           <DocumentView
             key={doc.id}
             doc={doc}
+            scope={scope}
             onRef={(id) => open(id, true)}
             onBack={
               trail.length
@@ -112,10 +122,12 @@ export function ArchiveApp(_props: AppProps) {
   );
 }
 
-function DocumentView({ doc, onRef, onBack }: { doc: ArchiveDocument; onRef: (id: string) => void; onBack: (() => void) | null }) {
+function DocumentView({ doc, scope, onRef, onBack }: { doc: ArchiveDocument; scope: ArchiveScope; onRef: (id: string) => void; onBack: (() => void) | null }) {
   const { engine } = useSystem();
   const clearance = useSim((s) => s.clearance);
-  const body = useMemo(() => renderBody(doc, clearance), [doc, clearance]);
+  const level = readLevel(doc, clearance, scope.flags);
+  const released = level > clearance;
+  const body = useMemo(() => renderBody(doc, level), [doc, level]);
   const readable = body !== null;
   const reported = useRef(false);
 
@@ -136,6 +148,7 @@ function DocumentView({ doc, onRef, onBack }: { doc: ArchiveDocument; onRef: (id
         </button>
       ) : null}
       <div className="arc-banner">{banner}</div>
+      {released ? <div className="arc-released">RELEASED TO C{clearance} BY LEDGER · REASON FIELD EMPTY</div> : null}
       <header className="arc-head">
         <dl>
           <div>
@@ -171,7 +184,7 @@ function DocumentView({ doc, onRef, onBack }: { doc: ArchiveDocument; onRef: (id
       <footer className="arc-refs">
         <span className="label">References</span>
         {doc.refs.map((r) => {
-          const target = getDocument(r);
+          const target = getDocument(r, scope);
           return (
             <button key={r} type="button" className="arc-ref" onClick={() => onRef(r)} disabled={!target}>
               {r}

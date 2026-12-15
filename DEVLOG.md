@@ -86,3 +86,37 @@
 - Map labels collided in Europe; the map wasted height in tall windows; night shading was too subtle; the link latency trace exaggerated jitter; `ps` and `netstat` wrapped on phones.
 
 **Next: Phase 4**, events and operations: the event scheduler and its event types, Operations Center with the alert rail, WARDEN messages, internal messaging, and a believable record of what happened while the operator was away.
+
+## Phase 4: Events, operations and messages (2026-12-15)
+
+**Built**
+
+- Event system: a scheduler rolls every one to three minutes and picks what fits the moment. Major events (memory fault, breach, second session on T-11, lockdown) never start within four minutes of each other, and nothing starts in the first three minutes of a first session. Each event changes the simulation itself, so every view reports it without being told:
+  - transmission: XMT traffic from a SIGHT station; when the carrier ends an intercept is filed (plain, ROT13, base64 or Morse). If `sightrecv` is down, nothing is recorded.
+  - memory fault: `ecc_retry` appears in `ps` and Diagnostics, drains integrity, makes the terminal stutter and the picture tear. Killing it ends the fault.
+  - breach: `1nk0` (owner unknown) and red foreign traffic enter at a relay or base. Field teams nearby are pulled out. Kill the process or isolate the node, or lose integrity and have it remembered.
+  - comms loss: two or three links near a field team are cut. The op's log stops mid-sentence, routes go around the cut, and isolated stations go dark.
+  - lockdown (C3 and up, once a session): every program but the terminal is suspended under a red wash. `override <code>` ends it; the code exists in exactly one intercept.
+  - unregistered node: UNREG-0 appears in the routing table. `connect` to it while it speaks and it leaves files in `~/recv`.
+  - early release: LEDGER releases one document above your clearance, for good.
+  - anomalies: rare, unexplained, once per operator.
+- Operations: five to eight live operations move through PLANNING, STAGING, ACTIVE, EXTRACTION and CLOSED on their own clocks. They tick off objectives, talk on comms logs and are replaced as they close.
+- Incident reports: every major event closes into an INC case built from its own timeline. Intercepts become INT cases. Both are real archive documents, searchable and readable in the Archive and the terminal. A few older incidents are on file before the operator arrives.
+- Mail: a welcome from the Secretariat, staff traffic copied to T-11, AXIOM circulars, and WARDEN. WARDEN's letters are dated 11.04 s ahead of delivery, wait for the last one to be read, and lead to its visit on T-11 five minutes after the first. Story mail and what was read survive sessions.
+- Absence: on return, up to 30 minutes of missed time is replayed before the link opens, and the Operations Center opens on a summary of what happened. Hiding the tab does the same on resume.
+- Programs: Operations Center (alert rail, operations board with phase tracks, comms, incident reports, activity) and Messages (inbox and copied traffic). The map shows operation zones, cut links, a red breach ring and red foreign packets. Notices appear briefly above the taskbar; ALR and MSG lights in the system bar open the right program. The handheld terminal gets a notice line and `mail` and `ops` keys.
+- Terminal: `mail`, `ops`, `override` (any clearance during a lockdown), `who` shows the second session, `status` counts open incidents and unread mail, `netstat` shows traffic with no owner.
+
+**Tests**
+
+- 120 unit tests (27 new): each event type's effect and resolution, pacing over two simulated hours, the first transmission, story mail and its memory across sessions, WARDEN's visit and pacing, a ten-minute absence producing a believable ops log, determinism of the whole world under different batching, encodings, and the new commands.
+- 20 browser tests (4 new): a breach turning the alert rail red and closing into a readable incident report; mail announced and read from the MSG light; returning after ten minutes opening the Operations Center on what happened; a lockdown suspending programs until the override.
+
+**Found and fixed during review**
+
+- World arrays were rebuilt every tick, so views keyed on them re-rendered four times a second. Unchanged arrays now keep their identity.
+- The Operations Center's bottom panes collapsed when no absence banner was shown; the layout is now a column.
+- All four WARDEN letters arrived within twenty minutes; each now waits for the last to be read and for ten minutes to pass.
+- Field teams repeated the same line back to back; the ops board wrapped on phones.
+
+**Next: Phase 5**, puzzles and the deeper story: the Decryption workbench, more documents, criteria for C3 to C5, LACUNA, and Signal Analysis.

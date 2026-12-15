@@ -27,6 +27,7 @@ export function initialProcs(seed: number, flags: readonly string[]): ProcState 
   const list: Proc[] = [];
   let pid = 0;
   PROCESSES.forEach((def, i) => {
+    if (def.transient) return;
     if (def.name === 'wardend') {
       list.push({ pid: WARDEN_PID, def: i, name: def.name, owner: def.owner, since: -1 });
       return;

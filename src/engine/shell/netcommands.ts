@@ -44,7 +44,7 @@ function target(cmd: string, arg: string | undefined, env: ShellEnv, io: Io): To
     return undefined;
   }
   const node = findNode(arg);
-  if (!node) {
+  if (!node || status(env.state, node.index) === 'hidden') {
     io.err(`${cmd}: ${arg}: unknown host`);
     return undefined;
   }
@@ -139,6 +139,7 @@ export const NET_COMMANDS: readonly Command[] = [
       if (flags.has('n')) {
         io.out('NODE          KIND      DEPT          STATUS        LOAD', 'dim');
         for (const node of topo.nodes) {
+          if (status(s, node.index) === 'hidden') continue;
           const hidden = node.clearance > s.clearance;
           const st = status(s, node.index);
           io.out(
@@ -151,7 +152,9 @@ export const NET_COMMANDS: readonly Command[] = [
       const counts = new Map<string, number>();
       for (const st of n.nodeStatus) counts.set(st, (counts.get(st) ?? 0) + 1);
       io.out(`ORRERY network at ${hms(s.time)} Z`, 'hi');
-      io.out(`  nodes      ${topo.nodes.length}: ${[...counts].map(([k, v]) => `${v} ${k}`).join(', ')}`);
+      const known = topo.nodes.length - (counts.get('hidden') ?? 0);
+      counts.delete('hidden');
+      io.out(`  nodes      ${known}: ${[...counts].map(([k, v]) => `${v} ${k}`).join(', ')}`);
       io.out(`  links      ${topo.links.length}`);
       io.out(`  delivered  ${n.totalMbps.toFixed(1)} Mbit/s${n.lostMbps > 0.05 ? `, lost ${n.lostMbps.toFixed(1)} Mbit/s` : ''}`, n.lostMbps > 5 ? 'warn' : 'normal');
       if (n.maint) io.out(`  maint      ${topo.nodes[n.maint.node]?.id ?? '?'} until ${hms(n.maint.until)} Z`, 'dim');
@@ -159,6 +162,7 @@ export const NET_COMMANDS: readonly Command[] = [
       io.out('  DEPT          Mbit/s', 'dim');
       const barW = (env.cols ?? 80) < 60 ? 14 : 24;
       for (const d of DEPARTMENTS) io.out(`  ${d.padEnd(12)} ${n.deptMbps[d].toFixed(1).padStart(7)}  ${bar(n.totalMbps > 0 ? n.deptMbps[d] / n.totalMbps : 0, barW)}`);
+      if (n.foreignMbps > 0) io.out(`  ${'(no owner)'.padEnd(12)} ${n.foreignMbps.toFixed(1).padStart(7)}  ${bar(n.foreignMbps / Math.max(1e-9, n.totalMbps), barW)}`, 'crit');
       io.out();
       const order = topo.links.map((l) => l.index).sort((a, b) => (n.linkLoad[b] ?? 0) - (n.linkLoad[a] ?? 0));
       const show = flags.has('l') ? order : order.slice(0, 8);
@@ -202,6 +206,16 @@ export const NET_COMMANDS: readonly Command[] = [
       io.out(`Trying ${node.id} via ${path.map((i) => topo.nodes[i]?.id ?? '?').join(' > ')} ...`, 'dim');
       io.out(`Connected (round trip ${ms(rtt)} ms).`, 'dim');
       io.out();
+      if (node.kind === 'unknown') {
+        io.out('T-11 RECV  // channel key accepted', 'hi');
+        io.out('  there is no commissioning record for this host.');
+        io.out('  it already had a session open for T-11. it was waiting.');
+        io.out(`  mirrored 3 files to ~/recv`, 'warn');
+        io.out();
+        io.out('Connection closed by foreign host.', 'dim');
+        io.intent({ type: 'net/connect', node: node.id });
+        return;
+      }
       io.out(`${node.id}   ${node.name}`, 'hi');
       io.out(`  department   ${node.dept.padEnd(14)} commissioned ${node.since}`);
       io.out(`  status       ${st.padEnd(14)} load ${Math.round((s.net.nodeLoad[node.index] ?? 0) * 100)}% of ${node.capacity} Mbit/s`);
@@ -276,7 +290,7 @@ export const NET_COMMANDS: readonly Command[] = [
 
 /** Completion candidates for node and process arguments. */
 export function nodeIds(s: SimState): string[] {
-  return topo.nodes.filter((n) => n.clearance <= s.clearance).map((n) => n.id);
+  return topo.nodes.filter((n) => n.clearance <= s.clearance && s.net.nodeStatus[n.index] !== 'hidden').map((n) => n.id);
 }
 
 export function procNames(s: SimState): string[] {

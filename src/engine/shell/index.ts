@@ -1,6 +1,7 @@
 import { allDocuments } from '../archive';
 import type { Intent } from '../types';
 import { normalize } from '../vfs';
+import { fnv1a } from '../rng';
 import { COMMANDS } from './commands';
 import { nodeIds, procNames } from './netcommands';
 import { tokenize } from './parser';
@@ -10,6 +11,7 @@ export type { AppRef, Effect, OutLine, ShellEnv, ShellResult, Tone } from './typ
 export { COMMAND_NAMES } from './commands';
 
 const MAX_LINE = 512;
+const LOCKDOWN_ALLOWED: ReadonlySet<string> = new Set(['override', 'status', 'help', 'clear', 'who', 'date', 'man', 'history', 'whoami']);
 
 /** Runs one command line against a snapshot. Pure: all changes come back as intents and effects. */
 export function execute(input: string, env: ShellEnv): ShellResult {
@@ -35,6 +37,17 @@ export function execute(input: string, env: ShellEnv): ShellResult {
   const [name, ...args] = parsed.argv;
   if (!name) return { lines, cwd, intents, effects };
   const cmd = COMMANDS.find((c) => c.name === name.toLowerCase());
+  const world = env.state.world;
+  // A lockdown leaves the terminal only what it needs to end the lockdown.
+  if (world.active.some((e) => e.kind === 'lockdown') && cmd && !LOCKDOWN_ALLOWED.has(cmd.name)) {
+    io.err('axiomd: T-11 restricted during lockdown');
+    io.out("enter 'override <code>' or wait for AXIOM to finish its review", 'dim');
+    return { lines, cwd, intents, effects };
+  }
+  // A retry storm on the mainframe makes the link stutter; the command still runs.
+  if (world.active.some((e) => e.kind === 'instability') && fnv1a(`${line}:${env.state.tick}`) % 3 === 0) {
+    io.out(`T-11: response timeout from ORRERY-1 after ${1 + (env.state.tick % 4)}.${(env.state.tick * 7) % 10} s; retrying`, 'warn');
+  }
   if (!cmd) {
     io.err(`orrery: ${name}: command not found`);
   } else if ((cmd.minClearance ?? 1) > env.state.clearance) {
@@ -80,7 +93,7 @@ export function complete(input: string, env: ShellEnv): Completion {
         candidates = env.apps.filter((a) => a.minClearance <= env.state.clearance).map((a) => a.exec);
         break;
       case 'doc':
-        candidates = position === 1 && !/^[A-Z]{3}-/i.test(current) ? ['read'] : allDocuments().map((d) => d.id);
+        candidates = position === 1 && !/^[A-Z]{3}-/i.test(current) ? ['read'] : allDocuments({ world: env.state.world }).map((d) => d.id);
         break;
       case 'node':
         candidates = nodeIds(env.state);
@@ -106,11 +119,11 @@ function completePath(before: string, current: string, env: ShellEnv, dirsOnly: 
   const dirPart = slash >= 0 ? current.slice(0, slash + 1) : '';
   const stem = slash >= 0 ? current.slice(slash + 1) : current;
   const abs = normalize(dirPart || '.', env.cwd, env.vfs.home);
-  const r = env.vfs.lookup(abs, env.state.clearance);
+  const r = env.vfs.lookup(abs, env.state.clearance, env.state.flags);
   if (!r.ok || r.node.kind !== 'dir' || (r.node.clearance ?? 1) > env.state.clearance) return { input: before + current, options: [] };
   const showHidden = stem.startsWith('.');
   const entries = env.vfs
-    .list(r.node, showHidden)
+    .list(r.node, showHidden, env.state.flags)
     .filter((e) => (!dirsOnly || e.kind === 'dir') && e.name.startsWith(stem))
     .map((e) => (e.kind === 'dir' ? `${e.name}/` : e.name));
   if (entries.length === 1) {

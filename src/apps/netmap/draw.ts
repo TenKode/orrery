@@ -2,7 +2,7 @@ import { LAND_COLS, LAND_HEX, LAND_ROWS, LAND_STEP } from '../../content/landmas
 import type { SatelliteDef } from '../../content/network';
 import type { GroundPoint, NetState, SimState, TopoNode } from '../../engine';
 import { daylight, groundTrack, inView, subSatellite, TOPOLOGY } from '../../engine';
-import { INK } from '../../ui/canvas';
+import { FONT, INK } from '../../ui/canvas';
 import type { Proj } from './projection';
 import { LAT_BOTTOM, LAT_TOP, segments, trackRuns } from './projection';
 
@@ -116,10 +116,12 @@ export function drawLive(
 ): void {
   const net = s.net;
   ctx.lineWidth = 1;
+  drawZones(ctx, p, s);
   for (const l of topo.links) {
     const a = topo.nodes[l.a];
     const b = topo.nodes[l.b];
     if (!a || !b) continue;
+    if (net.nodeStatus[l.a] === 'hidden' || net.nodeStatus[l.b] === 'hidden') continue;
     const load = net.linkLoad[l.index] ?? 0;
     const off = dark(net, l.a) || dark(net, l.b);
     const faded = dimmed(a) && dimmed(b);
@@ -166,7 +168,93 @@ export function drawLive(
   }
 
   if (layers.sats) drawSatellites(ctx, p, sats, simNow);
+  drawEvents(ctx, p, s, wall, still);
   if (layers.traffic) drawPackets(ctx, p, net, simNow, still);
+}
+
+function stroke(ctx: CanvasRenderingContext2D, segs: readonly (readonly [number, number, number, number])[]): void {
+  ctx.beginPath();
+  for (const [x1, y1, x2, y2] of segs) {
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+  }
+  ctx.stroke();
+}
+
+/** Field positions of live operations: a dotted circle at their radius, named. */
+function drawZones(ctx: CanvasRenderingContext2D, p: Proj, s: SimState): void {
+  const pxPerDeg = Math.abs(p.y(0) - p.y(1));
+  ctx.font = `9px ${FONT}`;
+  for (const op of s.world.ops) {
+    if (op.phase === 'CLOSED') continue;
+    const x = p.x(op.lon);
+    const y = p.y(op.lat);
+    const r = Math.max(4, (op.radiusKm / 111) * pxPerDeg);
+    ctx.strokeStyle = op.compromised ? INK.alert : op.phase === 'ACTIVE' ? '#5a5a5a' : '#333333';
+    ctx.setLineDash([1, 3]);
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = op.compromised ? INK.alert : op.phase === 'ACTIVE' ? INK.dim : '#444444';
+    ctx.fillText(op.codename, x + r * 0.72 + 2, y + r * 0.72 + 8);
+  }
+}
+
+/** What events do to the picture: cut links marked, a breach ringed in red, its traffic traced. */
+function drawEvents(ctx: CanvasRenderingContext2D, p: Proj, s: SimState, wall: number, still: boolean): void {
+  for (const e of s.world.active) {
+    if (e.kind === 'comms') {
+      for (const li of e.links ?? []) {
+        const l = topo.links[li];
+        const a = l ? topo.nodes[l.a] : undefined;
+        const b = l ? topo.nodes[l.b] : undefined;
+        if (!a || !b) continue;
+        ctx.strokeStyle = INK.dim;
+        ctx.setLineDash([2, 2]);
+        stroke(ctx, segments(p, a.lat, a.lon, b.lat, b.lon));
+        ctx.setLineDash([]);
+        const mx = (p.x(a.lon) + p.x(b.lon)) / 2;
+        const my = (p.y(a.lat) + p.y(b.lat)) / 2;
+        if (Math.abs(p.x(a.lon) - p.x(b.lon)) < p.w / 2) {
+          ctx.strokeStyle = INK.hi;
+          stroke(ctx, [
+            [mx - 3, my - 3, mx + 3, my + 3],
+            [mx + 3, my - 3, mx - 3, my + 3],
+          ]);
+        }
+      }
+    } else if (e.kind === 'breach' && e.node !== undefined) {
+      const n = topo.nodes[e.node];
+      if (!n) continue;
+      const x = p.x(n.lon);
+      const y = p.y(n.lat);
+      const phase = still ? 0.5 : (wall / 1400) % 1;
+      ctx.strokeStyle = INK.alert;
+      ctx.globalAlpha = 1 - phase * 0.8;
+      ctx.beginPath();
+      ctx.arc(x, y, 6 + phase * 18, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      ctx.arc(x, y, 6, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (e.kind === 'unknown-node' && e.node !== undefined) {
+      const n = topo.nodes[e.node];
+      if (!n) continue;
+      const x = p.x(n.lon);
+      const y = p.y(n.lat);
+      const phase = still ? 0 : (wall / 2200) % 1;
+      ctx.strokeStyle = INK.hi;
+      ctx.globalAlpha = 0.8 - phase * 0.7;
+      ctx.setLineDash([1, 2]);
+      ctx.beginPath();
+      ctx.arc(x, y, 5 + phase * 12, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
+  }
 }
 
 function drawSatellites(ctx: CanvasRenderingContext2D, p: Proj, sats: readonly SatelliteDef[], time: number): void {
@@ -236,8 +324,10 @@ function drawPackets(ctx: CanvasRenderingContext2D, p: Proj, net: NetState, now:
       ctx.fillStyle = INK.hi;
       ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
     } else {
-      ctx.fillStyle = pk.flags.includes('RTX') ? INK.dim : INK.hi;
-      ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2);
+      // Traffic with no registered owner is a security matter, and the only packet drawn in red.
+      ctx.fillStyle = pk.proto === 'UNK' && pk.flags === 'FOREIGN' ? INK.alert : pk.flags.includes('RTX') ? INK.dim : INK.hi;
+      const sz = pk.proto === 'UNK' || pk.proto === 'XMT' ? 3 : 2;
+      ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, sz, sz);
     }
   }
 }

@@ -7,10 +7,10 @@ import type { Department } from './types';
  * from RELAY_SEED, so every operator sees the same network.
  */
 
-export type NodeKind = 'core' | 'station' | 'facility' | 'base' | 'uplink' | 'relay';
+export type NodeKind = 'core' | 'station' | 'facility' | 'base' | 'uplink' | 'relay' | 'unknown';
 export type Medium = 'fibre' | 'cable' | 'microwave' | 'sat';
-/** Traffic classes. PRC is a precursor capture and is rare. */
-export type Proto = 'RAW' | 'LDG' | 'OPS' | 'FDY' | 'AUD' | 'CTL' | 'T11' | 'PRC';
+/** Traffic classes. PRC is a precursor capture and is rare; XMT is an incoming transmission; UNK has no registered owner. */
+export type Proto = 'RAW' | 'LDG' | 'OPS' | 'FDY' | 'AUD' | 'CTL' | 'T11' | 'PRC' | 'XMT' | 'UNK';
 
 export interface NodeDef {
   readonly id: string;
@@ -58,6 +58,8 @@ export const NODES: readonly NodeDef[] = [
   { id: 'UPL-SV', name: 'Uplink SV, polar ground station', kind: 'uplink', dept: 'SIGHT', lat: 78.23, lon: 15.39, clearance: 1, since: 1990 },
   { id: 'UPL-AS', name: 'Uplink AS, mid-Atlantic ground station', kind: 'uplink', dept: 'SIGHT', lat: -7.95, lon: -14.36, clearance: 2, since: 1992 },
   { id: 'UPL-GU', name: 'Uplink GU, western Pacific ground station', kind: 'uplink', dept: 'SIGHT', lat: 13.44, lon: 144.79, clearance: 2, since: 2001 },
+  // Not in any register. Present in the node table, invisible until it carries traffic.
+  { id: 'UNREG-0', name: 'UNREGISTERED', kind: 'unknown', dept: 'DIRECTORATE', lat: -11.04, lon: 104.11, clearance: 1, since: 1983, note: 'No commissioning record. Answers on the T-11 channel key.' },
 ];
 
 /** Authored trunks. Relays are joined to the nearest sites by the topology builder. */
@@ -90,6 +92,7 @@ export const ORIGIN_RATE: Readonly<Record<NodeKind, number>> = {
   base: 9,
   uplink: 4,
   relay: 0.6,
+  unknown: 0,
 };
 
 /** Proto each department speaks to the core. AXIOM polls everyone with AUD; relays send CTL. */
@@ -127,7 +130,7 @@ export const SATELLITES: readonly SatelliteDef[] = [
   { id: 'VESPER', dept: 'FOUNDRY', inclination: 11.04, period: 194.4, raan: 191, phase: 33, clearance: 3, note: 'Owned by FOUNDRY. Purpose withheld. Carries a transmitter.' },
 ];
 
-export type ProcOwner = Department | 'root' | 'none';
+export type ProcOwner = Department | 'root' | 'none' | 'unknown';
 
 export interface ProcDef {
   readonly name: string;
@@ -141,6 +144,8 @@ export interface ProcDef {
   /** How it may be stopped: 'no' refuses, 'watchdog' respawns after a delay, 'yes' stays down. */
   readonly kill: 'no' | 'watchdog' | 'yes';
   readonly about: string;
+  /** Not started at link time; spawned by events. */
+  readonly transient?: true;
 }
 
 /**
@@ -175,4 +180,6 @@ export const PROCESSES: readonly ProcDef[] = [
   { name: 'dirsvc', owner: 'DIRECTORATE', weight: 0.2, mem: 450, drives: 'DIRECTORATE', kill: 'watchdog', about: 'directorate services' },
   { name: 'sysstat', owner: 'root', weight: 0.05, mem: 40, kill: 'yes', about: 'session monitor' },
   { name: 'wardend', owner: 'none', weight: 0.05, mem: 11, kill: 'no', about: '' },
+  { name: 'ecc_retry', owner: 'root', weight: 3.6, mem: 2200, kill: 'yes', about: 'memory error retry loop', transient: true },
+  { name: '1nk0', owner: 'unknown', weight: 1.4, mem: 96, kill: 'yes', about: '', transient: true },
 ];

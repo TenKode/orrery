@@ -30,6 +30,37 @@ const dir = (name: string, children: readonly FsNode[], extra: Partial<Omit<FsDi
   ...extra,
 });
 
+/** Mirrored from UNREG-0 by `connect`. Dated before the Office existed. */
+const RECV = dir(
+  'recv',
+  [
+    file(
+      'README',
+      `These were on the host before you connected. They are addressed to T-11.
+
+Every file is dated 1983-10-14 02:51:06 Z. That is eleven seconds after the first
+recording at Station KV. There was no terminal called T-11 in 1983.
+
+Nobody at the Office wrote this README. Neither did I.
+`,
+      { mtime: '1983-10-14' },
+    ),
+    file(
+      'carriers.log',
+      `# carriers heard by UNREG-0, its clock, not ours
+1983-10-14 02:50:55  KV  4.100  71 s   first
+1997-03-02 11:04:00  HL  4.625  12 s
+2011-08-19 23:59:49  KV  11.040 11 s   "CONTINUITY"
+2022-10-14 02:51:06  TR  6.840  --     visitor at the fence
+????-??-?? ??:??:??  T-11 ----- --     you
+`,
+      { mtime: '1983-10-14' },
+    ),
+    file('t11.key', '', { binary: true, mtime: '1983-10-14' }),
+  ],
+  { requires: 'connect:UNREG-0', mtime: '1983-10-14' },
+);
+
 const MOTD = `ORRERY/K 7.3.1-q4. Office of Quiet Continuity, central mainframe.
 
   Maintenance window: Sundays 02:00-04:00 Z. Expect link loss on relay nodes.
@@ -190,7 +221,7 @@ export function buildFilesystem(ctx: FsContext, commands: readonly string[]): Fs
     dir(
       'home',
       [
-        dir(home, [file('notes.txt', notes, { mtime: stamp(ctx.firstContact).slice(0, 10) }), file('.handover', handover, { mtime: '2026-11-01' })], {
+        dir(home, [file('notes.txt', notes, { mtime: stamp(ctx.firstContact).slice(0, 10) }), file('.handover', handover, { mtime: '2026-11-01' }), RECV], {
           mtime: stamp(ctx.firstContact).slice(0, 10),
         }),
         dir('mreyes', [file('register.diff', 'sealed', {}), file('dates.txt', 'sealed', {})], { clearance: 3, mtime: '2026-11-01' }),

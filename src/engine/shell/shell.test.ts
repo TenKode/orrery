@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Engine } from '../engine';
 import type { EngineInit } from '../types';
+import { overrideCode } from '../subsystems/world';
 import { Vfs } from '../vfs';
 import { COMMAND_NAMES, complete, execute } from './index';
 import { tokenize } from './parser';
@@ -243,5 +244,77 @@ describe('network commands', () => {
     const a = ash();
     expect(a.complete('connect SIGHT-K').input).toBe('connect SIGHT-KV ');
     expect(a.complete('kill sightr').input).toBe('kill sightrecv ');
+  });
+});
+
+describe('world commands', () => {
+  it('lists and reads mail, marking it read', () => {
+    const t = terminal();
+    t.engine.step(40);
+    const list = t.text('mail');
+    expect(list).toMatch(/\* welcome/);
+    expect(t.text('mail welcome')).toMatch(/Subject: T-11 assignment/);
+    expect(t.engine.getState().world.read).toContain('m:welcome');
+    expect(t.text('mail')).not.toMatch(/\* welcome/);
+    expect(t.text('mail nope')).toMatch(/no such message/);
+  });
+
+  it('shows the operations board and one operation in detail', () => {
+    const t = terminal();
+    const board = t.text('ops');
+    expect(board).toMatch(/OPERATION\s+DEPT\s+PHASE/);
+    const op = t.engine.getState().world.ops[0]!;
+    expect(t.text(`ops ${op.codename.split(' ')[0]}`)).toContain(op.summary);
+  });
+
+  it('a lockdown restricts the terminal until the override is entered', () => {
+    const t = terminal(new Engine({ ...init, clearance: 3 }));
+    t.engine.dispatch({ type: 'event/force', kind: 'lockdown' });
+    expect(t.text('ls')).toMatch(/restricted during lockdown/);
+    expect(t.text('override AA-0000')).toMatch(/rejected/);
+    expect(t.text(`override ${overrideCode(init.seed)}`)).toMatch(/accepted/);
+    expect(t.text('ls')).not.toMatch(/restricted/);
+  });
+
+  it('the override is not needed when nothing is locked', () => {
+    const t = terminal();
+    expect(t.text('override AB-1234')).toMatch(/no locked action pending/);
+  });
+
+  it('a second session shows in who while WARDEN is on the terminal', () => {
+    const t = terminal(new Engine({ ...init, clearance: 2 }));
+    t.engine.dispatch({ type: 'event/force', kind: 'intruder' });
+    expect(t.text('who')).toMatch(/T-11b .*UNREG-0/);
+  });
+
+  it('the unregistered node cannot be addressed until it speaks, and leaves files behind', () => {
+    const t = terminal(new Engine({ ...init, clearance: 2 }));
+    expect(t.text('netstat -n')).not.toContain('UNREG-0');
+    expect(t.text('connect UNREG-0')).toMatch(/unknown host/);
+    t.engine.dispatch({ type: 'event/force', kind: 'unknown-node' });
+    t.engine.step(2);
+    expect(t.text('netstat -n')).toContain('UNREG-0');
+    expect(t.text('ls')).not.toContain('recv');
+    expect(t.text('connect UNREG-0')).toMatch(/mirrored 3 files/);
+    expect(t.text('ls')).toContain('recv/');
+    expect(t.text('cat recv/README')).toMatch(/addressed to T-11/);
+  });
+
+  it('incident reports and intercepts can be read in the archive', () => {
+    const t = terminal(new Engine({ ...init, clearance: 2 }));
+    t.engine.dispatch({ type: 'event/force', kind: 'transmission' });
+    t.engine.step(500);
+    const ic = t.engine.getState().world.intercepts[0]!;
+    expect(t.text(`archive read ${ic.id}`)).toContain(ic.text);
+    const inc = t.engine.getState().world.incidents[0]!;
+    expect(t.text(`archive read ${inc.id}`)).toContain(inc.outcome);
+  });
+
+  it('released documents open above clearance', () => {
+    const t = terminal(new Engine({ ...init, clearance: 2 }));
+    t.engine.dispatch({ type: 'event/force', kind: 'unseal' });
+    const id = t.engine.getState().flags.find((f) => f.startsWith('unsealed:'))!.slice(9);
+    const out = t.text(`archive read ${id}`);
+    expect(out).not.toMatch(/permission denied/);
   });
 });

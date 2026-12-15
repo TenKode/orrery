@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { CLEARANCE_NAMES } from '../../engine';
 import { Glyph } from '../../ui/Glyph';
 import { toggleFullscreen } from '../fullscreen';
-import { useSim, useSystem } from '../system';
+import { useOs, useSim, useSystem } from '../system';
 import { useWm } from '../windows/store';
 import type { AppManifest } from '../apps';
 import { fmtDate, fmtTime } from './format';
@@ -57,6 +57,9 @@ export function SysBar({ apps }: { apps: ReadonlyMap<string, AppManifest> }) {
 
 function Lights() {
   const { nvram } = useSystem();
+  const os = useOs();
+  const alert = useSim((s) => (s.world.active.some((e) => e.major) ? 2 : s.world.active.some((e) => e.kind !== 'unseal' && e.kind !== 'anomaly') ? 1 : 0));
+  const unread = useSim((s) => s.world.mail.filter((m) => m.direct && !s.world.read.includes(m.id)).length);
   const integrity = useSim((s) => Math.round(s.integrity * 10) / 10);
   const load = useSim((s) => Math.round((s.cpuHistory.at(-1) ?? 0) * 20) / 20);
   const [nvr, setNvr] = useState(false);
@@ -80,6 +83,12 @@ function Lights() {
       <Light label="LNK" on title="Mainframe link established" />
       <Light label="NVR" on={nvr} title="Non-volatile record write" />
       <Light label="INT" on crit={intCrit} title={`Integrity ${integrity.toFixed(1)}%`} />
+      <button type="button" className="light-btn" onClick={() => os.openApp('ops')} title={alert ? 'Active alert: open Operations' : 'No active alerts'}>
+        <Light label="ALR" on={alert > 0} crit={alert > 1} blink={alert > 1} title="" />
+      </button>
+      <button type="button" className="light-btn" onClick={() => os.openApp('mail')} title={unread ? `${unread} unread` : 'No unread mail'}>
+        <Light label={unread ? `MSG ${unread}` : 'MSG'} on={unread > 0} title="" />
+      </button>
       <span className="light-load" title={`Processor load ${Math.round(load * 100)}%`}>
         <span className="sysbar-dim">CPU</span>
         <span className="light-bar">
@@ -90,10 +99,10 @@ function Lights() {
   );
 }
 
-function Light({ label, on, crit, title }: { label: string; on: boolean; crit?: boolean; title: string }) {
+function Light({ label, on, crit, blink, title }: { label: string; on: boolean; crit?: boolean; blink?: boolean; title: string }) {
   return (
-    <span className="light" title={title}>
-      <i className={`light-dot${on ? ' on' : ''}${crit ? ' crit' : ''}`} />
+    <span className="light" title={title || undefined}>
+      <i className={`light-dot${on ? ' on' : ''}${crit ? ' crit' : ''}${blink ? ' blink' : ''}`} />
       {label}
     </span>
   );

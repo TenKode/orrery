@@ -25,6 +25,7 @@ const STATUS_WORD: Readonly<Record<NodeStatus, string>> = {
   maint: 'MAINTENANCE',
   unreachable: 'UNREACHABLE',
   down: 'ISOLATED',
+  hidden: 'NOT IN REGISTER',
 };
 
 function findNode(arg: string): number | undefined {
@@ -103,7 +104,7 @@ export function NetmapApp(_props: AppProps) {
 
   // Place labels by priority and drop any that would overlap one already placed.
   const labelled = useMemo(() => {
-    const rank: Record<TopoNode['kind'], number> = { core: 0, station: 1, facility: 2, uplink: 3, base: 4, relay: 9 };
+    const rank: Record<TopoNode['kind'], number> = { core: 0, unknown: 0, station: 1, facility: 2, uplink: 3, base: 4, relay: 9 };
     const order = topo.nodes.filter((n) => n.kind !== 'relay').sort((a, b) => rank[a.kind] - rank[b.kind]);
     if (sel?.kind === 'node') {
       const chosen = topo.nodes[sel.index];
@@ -124,7 +125,7 @@ export function NetmapApp(_props: AppProps) {
   }, [proj, sel]);
 
   const counts = useMemo(() => {
-    const c = { up: 0, degraded: 0, maint: 0, unreachable: 0, down: 0 };
+    const c = { up: 0, degraded: 0, maint: 0, unreachable: 0, down: 0, hidden: 0 };
     for (const s of status) c[s]++;
     return c;
   }, [status]);
@@ -200,7 +201,7 @@ export function NetmapApp(_props: AppProps) {
         </aside>
       </div>
       <div className="nm-status">
-        <span>{topo.nodes.length} NODES</span>
+        <span>{topo.nodes.length - counts.hidden} NODES</span>
         <span>{counts.up + counts.degraded} UP</span>
         {counts.maint ? <span>{counts.maint} MAINT</span> : null}
         {counts.down + counts.unreachable ? <span className="hi">{counts.down + counts.unreachable} DARK</span> : null}
@@ -235,6 +236,7 @@ function NodeMark(props: {
   onSelect: () => void;
 }) {
   const { node, x, y, status, known, dim, selected } = props;
+  if (status === 'hidden') return null;
   const darkNode = status === 'down' || status === 'unreachable';
   const cls = `nm-node k-${node.kind} s-${status}${dim ? ' dim' : ''}${selected ? ' sel' : ''}`;
   const label = props.labelled ? (known ? node.id : `${node.id.split('-')[0] ?? ''}-??`) : '';
@@ -255,6 +257,8 @@ function NodeMark(props: {
         <path d={`M0 ${-r}L${r} 0L0 ${r}L${-r} 0Z`} />
       ) : node.kind === 'relay' ? (
         <rect x={-r} y={-r} width={r * 2} height={r * 2} />
+      ) : node.kind === 'unknown' ? (
+        <circle r={r} className="nm-unknown" />
       ) : (
         <rect x={-r} y={-r} width={r * 2} height={r * 2} />
       )}
@@ -278,8 +282,8 @@ function Overview(props: {
   select: (i: number) => void;
   selectSat: (id: string) => void;
 }) {
-  const sites = topo.nodes.filter((n) => n.kind !== 'relay');
   const status = useSim((s) => s.net.nodeStatus);
+  const sites = topo.nodes.filter((n) => n.kind !== 'relay' && status[n.index] !== 'hidden');
   const clearance = useSim((s) => s.clearance);
   return (
     <div className="nm-sheet">

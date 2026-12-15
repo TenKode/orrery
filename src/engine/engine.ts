@@ -5,11 +5,13 @@ import { tickKernelLog } from './subsystems/klog';
 import { tickSystem } from './subsystems/system';
 import { emptyNet, tickNetwork } from './subsystems/network';
 import { aliveNames, initialProcs, killProcess, tickProcesses } from './subsystems/processes';
+import { enterOverride, startEvent, tickWorld } from './subsystems/events';
+import { emptyWorld, notify } from './subsystems/world';
 import { TOPOLOGY } from './network/topology';
 import { REVIEW_TICKS } from '../content/clearance';
 import { standing } from './clearance';
 import type { EngineInit, Intent, SimState } from './types';
-import { CLEARANCE_NAMES, CORE_COUNT, CPU_HISTORY, TICK_MS } from './types';
+import { CLEARANCE_NAMES, CORE_COUNT, CPU_HISTORY, MAX_CATCHUP_TICKS, TICK_MS } from './types';
 
 const PREROLL_TICKS = CPU_HISTORY;
 
@@ -25,9 +27,13 @@ export class Engine {
 
   constructor(init: EngineInit) {
     const seed = init.seed >>> 0;
+    const absent = Math.max(0, Math.min(MAX_CATCHUP_TICKS, Math.floor(init.absentTicks ?? 0)));
+    // The machine was running before the operator arrived; tick 0 is the moment of connection.
+    // Pre-roll a minute so graphs are populated, plus any absence so the world moved on without them.
+    const replay = PREROLL_TICKS + absent;
     const initial: SimState = {
-      tick: 0,
-      time: init.startTime,
+      tick: -replay,
+      time: init.startTime - replay * TICK_MS,
       rng: seed,
       seed,
       operator: init.operator,
@@ -44,13 +50,11 @@ export class Engine {
       review: null,
       net: emptyNet(),
       procs: initialProcs(seed, init.flags),
+      world: emptyWorld({ seed, operator: init.operator, session: init.session, flags: init.flags, startTime: init.startTime, replay, absent }),
     };
-    const draft: Draft = toDraft(initial);
-    this.state = finalize(draft);
-    // Pre-roll one minute of history so graphs and logs are populated the moment the link opens.
-    // The machine was running before the operator arrived; tick 0 is the moment of connection.
-    this.state = finalize({ ...toDraft(this.state), tick: -PREROLL_TICKS, time: init.startTime - PREROLL_TICKS * TICK_MS });
-    this.step(PREROLL_TICKS);
+    this.state = finalize(toDraft(initial));
+    this.step(replay);
+    if (absent > 0) this.dispatch({ type: 'away', from: init.startTime - absent * TICK_MS, to: init.startTime });
   }
 
   getState = (): SimState => this.state;
@@ -75,6 +79,7 @@ export class Engine {
       tickSystem(d);
       tickKernelLog(d, rng);
       tickReview(d);
+      tickWorld(d, rng);
     }
     d.rng = rng.state;
     this.commit(d);
@@ -118,6 +123,30 @@ export class Engine {
         addFlag(d, `connect:${node.id}`);
         break;
       }
+      case 'override':
+        enterOverride(d, intent.code);
+        break;
+      case 'away': {
+        if (intent.to - intent.from < 60_000) return;
+        d.world.away = { from: intent.from, to: intent.to };
+        const min = Math.round((intent.to - intent.from) / 60_000);
+        notify(d, 'info', `link resumed after ${min} min; ORRERY-1 kept running`, 'ops', 'away');
+        appendLog(d, 'netd', `T-11 link resumed after ${min} min unattended`);
+        break;
+      }
+      case 'mail/read': {
+        if (d.world.read.includes(intent.id) || !d.world.mail.some((m) => m.id === intent.id)) return;
+        d.world.read.push(intent.id);
+        if (intent.id.startsWith('m:')) addFlag(d, `read:mail:${intent.id.slice(2)}`);
+        break;
+      }
+      case 'event/force': {
+        const rng = new Rng(d.rng);
+        const ok = startEvent(d, rng, intent.kind);
+        d.rng = rng.state;
+        if (!ok) return;
+        break;
+      }
     }
     this.commit(d);
   }
@@ -127,7 +156,7 @@ export class Engine {
   }
 
   private commit(d: Draft): void {
-    this.state = finalize(d);
+    this.state = finalize(d, this.state);
     for (const l of this.listeners) l();
   }
 }

@@ -47,7 +47,7 @@ export function TerminalView({ focused, onReady }: { focused: boolean; onReady?:
     const motd = vfs.lookup('/etc/motd', s.clearance);
     const text =
       motd.ok && motd.node.kind === 'file'
-        ? vfs.read(motd.node, { operator, home: vfs.home, session: s.session, firstContact: s.firstContact, time: s.time, clearance: s.clearance })
+        ? vfs.read(motd.node, { operator, home: vfs.home, session: s.session, firstContact: s.firstContact, time: s.time, clearance: s.clearance, flags: s.flags })
         : '';
     return [...text.split('\n'), ''].map((t, i) => ({ id: -1 - i, text: t, tone: 'dim' as const }));
   });

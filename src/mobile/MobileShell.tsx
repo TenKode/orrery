@@ -1,8 +1,9 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Notice } from '../engine';
 import { TerminalView } from '../apps';
 import type { TerminalHandle } from '../apps';
 import { CLEARANCE_NAMES } from '../engine';
-import { useSim } from '../os/system';
+import { useSim, useSystem } from '../os/system';
 import './mobile.css';
 
 const VERBS: readonly { label: string; insert: string }[] = [
@@ -12,6 +13,8 @@ const VERBS: readonly { label: string; insert: string }[] = [
   { label: 'cat', insert: 'cat ' },
   { label: 'archive', insert: 'archive ' },
   { label: 'status', insert: 'status' },
+  { label: 'mail', insert: 'mail' },
+  { label: 'ops', insert: 'ops' },
   { label: 'clearance', insert: 'clearance' },
   { label: '/', insert: '/' },
   { label: '..', insert: '..' },
@@ -34,6 +37,7 @@ export function MobileShell() {
           {operator} · C{clearance} {CLEARANCE_NAMES[clearance]}
         </span>
       </div>
+      <MobileNotice />
       <div className="mob-term">
         <TerminalView focused onReady={onReady} />
       </div>
@@ -57,6 +61,28 @@ export function MobileShell() {
           </button>
         </div>
       </nav>
+    </div>
+  );
+}
+
+/** The latest notice raised while the operator is watching, for a few seconds. */
+function MobileNotice() {
+  const { engine } = useSystem();
+  const notices = useSim((s) => s.world.notices);
+  const since = useRef(engine.getState().world.noticeSeq);
+  const [shown, setShown] = useState<Notice | null>(null);
+  useEffect(() => {
+    const last = notices.at(-1);
+    if (!last || last.seq <= since.current) return;
+    since.current = last.seq;
+    setShown(last);
+    const t = window.setTimeout(() => setShown(null), last.level === 'crit' ? 14_000 : 7_000);
+    return () => window.clearTimeout(t);
+  }, [notices]);
+  if (!shown) return null;
+  return (
+    <div className={`mob-notice ${shown.level}`} role="status">
+      {shown.text}
     </div>
   );
 }

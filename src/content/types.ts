@@ -29,6 +29,8 @@ export interface ArchiveDocument {
 }
 
 export interface FsContext {
+  /** Progress flags, for content that appears once something has happened. */
+  readonly flags: readonly string[];
   readonly operator: string;
   readonly home: string;
   readonly session: number;
@@ -53,6 +55,8 @@ export interface FsFile {
   readonly binary?: boolean;
   /** Modification time label, as `ls -l` prints it. */
   readonly mtime?: string;
+  /** Exists only once this progress flag is set. */
+  readonly requires?: string;
 }
 
 export interface FsDir {
@@ -62,6 +66,7 @@ export interface FsDir {
   readonly clearance?: ClearanceLevel;
   readonly hidden?: boolean;
   readonly mtime?: string;
+  readonly requires?: string;
 }
 
 export type FsNode = FsFile | FsDir;

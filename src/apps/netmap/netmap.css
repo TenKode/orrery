@@ -331,3 +331,8 @@
 .nm-grow {
   flex: 1;
 }
+.nm-node .nm-unknown {
+  fill: none;
+  stroke: var(--ink-hi);
+  stroke-dasharray: 1 1.5;
+}

@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Placement } from '../../apps';
 import type { AppManifest } from '../apps';
 import { useShortcuts } from '../shortcuts/useShortcuts';
-import { useSim, useSystem } from '../system';
+import { useOs, useSim, useSystem } from '../system';
 import { toLayout } from '../windows/model';
 import type { LayoutRecord } from '../windows/model';
 import { useWm } from '../windows/store';
 import { Window } from '../windows/Window';
 import { Launcher } from './Launcher';
+import { LockdownBanner, Notices } from './Notices';
 import { SysBar } from './SysBar';
 import { Taskbar } from './Taskbar';
 import { Wallpaper } from './Wallpaper';
@@ -21,6 +22,10 @@ export function Desktop({ apps, firstRun }: { apps: readonly AppManifest[]; firs
   const available = useMemo(() => apps.filter((a) => a.minClearance <= clearance), [apps, clearance]);
   const byId = useMemo(() => new Map(apps.map((a) => [a.id, a])), [apps]);
   const wins = useWm((s) => s.wins);
+  const lockdown = useSim((s) => s.world.active.some((e) => e.kind === 'lockdown'));
+  const unstable = useSim((s) => s.world.active.some((e) => e.kind === 'instability'));
+  const { engine } = useSystem();
+  const os = useOs();
 
   const toggleRun = useCallback(() => setRunOpen((o) => !o), []);
   const closeRun = useCallback(() => setRunOpen(false), []);
@@ -45,6 +50,8 @@ export function Desktop({ apps, firstRun }: { apps: readonly AppManifest[]; firs
         useWm.getState().resize(wid, rect, app.minSize);
       }
     }
+    // Back after a long absence: show what happened before anything else.
+    if (engine.getState().world.away) os.openApp('ops', 'away');
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
@@ -64,7 +71,7 @@ export function Desktop({ apps, firstRun }: { apps: readonly AppManifest[]; firs
   );
 
   return (
-    <div className="desktop">
+    <div className="desktop" data-lockdown={lockdown || undefined} data-unstable={unstable || undefined}>
       <SysBar apps={byId} />
       <main ref={areaRef} className="desk-area" aria-label="Desktop">
         <Wallpaper />
@@ -73,6 +80,8 @@ export function Desktop({ apps, firstRun }: { apps: readonly AppManifest[]; firs
           return app ? <Window key={w.id} win={w} app={app} /> : null;
         })}
         <SnapPreview />
+        <LockdownBanner />
+        <Notices />
       </main>
       <Taskbar apps={byId} runOpen={runOpen} onRun={toggleRun} />
       {runOpen ? <Launcher apps={available} onClose={closeRun} /> : null}

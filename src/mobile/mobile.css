@@ -62,3 +62,14 @@
   color: var(--bg-0);
   font-weight: 700;
 }
+.mob-notice {
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--line-hi);
+  background: var(--bg-2);
+  color: var(--ink-hi);
+  font-size: var(--fs-meta);
+}
+.mob-notice.crit {
+  background: var(--alert-dim);
+  border-bottom-color: var(--alert);
+}

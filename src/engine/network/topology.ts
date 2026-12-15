@@ -53,6 +53,7 @@ const NODE_CAPACITY: Readonly<Record<NodeKind, number>> = {
   base: 220,
   uplink: 700,
   relay: 480,
+  unknown: 300,
 };
 
 const LINK_CAPACITY: Readonly<Record<Medium, number>> = { fibre: 10000, cable: 2500, microwave: 622, sat: 155 };
@@ -101,7 +102,7 @@ export function buildTopology(): Topology {
       return t.length > 0 && t.every((l) => l.medium === 'sat') && d.kind === 'station';
     }).map((d) => d.id),
   );
-  const anchors = defs.filter((d) => !satOnly.has(d.id));
+  const anchors = defs.filter((d) => !satOnly.has(d.id) && d.kind !== 'unknown');
 
   const rng = new Rng(RELAY_SEED);
   for (let i = 0; i < RELAY_COUNT; i++) {
@@ -163,7 +164,7 @@ export function buildTopology(): Topology {
     addLink(a, b, t.medium);
   }
   // Each relay joins its three nearest terrestrial neighbours.
-  const terrestrial = nodes.filter((n) => !satOnly.has(n.id) && n.kind !== 'core');
+  const terrestrial = nodes.filter((n) => !satOnly.has(n.id) && n.kind !== 'core' && n.kind !== 'unknown');
   for (const r of nodes.filter((n) => n.kind === 'relay')) {
     const near = terrestrial
       .filter((n) => n.index !== r.index)

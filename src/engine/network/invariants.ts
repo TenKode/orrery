@@ -16,7 +16,8 @@ export function assertNetworkInvariants(s: SimState): void {
   if (n.nodeLoad.length !== topo.nodes.length || n.nodeStatus.length !== topo.nodes.length) fail('node arrays sized to topology');
   if (n.linkLoad.length !== topo.links.length || n.linkLatency.length !== topo.links.length) fail('link arrays sized to topology');
   const deptSum = Object.values(n.deptMbps).reduce((a, b) => a + b, 0);
-  if (Math.abs(deptSum - n.totalMbps) > 1e-6 * Math.max(1, n.totalMbps)) fail(`departments sum to total (${deptSum} vs ${n.totalMbps})`);
+  if (n.foreignMbps < 0) fail('foreign traffic is never negative');
+  if (Math.abs(deptSum + n.foreignMbps - n.totalMbps) > 1e-6 * Math.max(1, n.totalMbps)) fail(`departments and foreign traffic sum to total (${deptSum} + ${n.foreignMbps} vs ${n.totalMbps})`);
   for (const l of topo.links) {
     const mbps = n.linkMbps[l.index] ?? 0;
     const load = n.linkLoad[l.index] ?? 0;
@@ -25,7 +26,7 @@ export function assertNetworkInvariants(s: SimState): void {
   }
   for (const node of topo.nodes) {
     const st = n.nodeStatus[node.index];
-    if ((st === 'down' || st === 'unreachable' || st === 'maint') && (n.nodeLoad[node.index] ?? 0) > 0 && node.index !== topo.core) {
+    if ((st === 'down' || st === 'unreachable' || st === 'maint' || st === 'hidden') && (n.nodeLoad[node.index] ?? 0) > 0 && node.index !== topo.core) {
       fail(`dark node ${node.id} carries no traffic`);
     }
   }

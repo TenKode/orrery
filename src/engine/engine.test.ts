@@ -174,6 +174,8 @@ describe('engine clock', () => {
 describe('engine identity', () => {
   it('keeps the flags array identical across ticks until a flag is added', () => {
     const e = new Engine(init);
+    // Past the welcome mail, which is remembered as a flag.
+    e.step(40);
     const f0 = e.getState().flags;
     e.step(50);
     expect(e.getState().flags).toBe(f0);
