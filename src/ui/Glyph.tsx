@@ -1,0 +1,49 @@
+/** 12px line glyphs drawn in the border stroke weight. No icon library, by design. */
+
+export type GlyphId =
+  | 'close'
+  | 'max'
+  | 'restore'
+  | 'min'
+  | 'session'
+  | 'klog'
+  | 'config'
+  | 'terminal'
+  | 'generic'
+  | 'fullscreen'
+  | 'windowed'
+  | 'run';
+
+const PATHS: Record<GlyphId, string> = {
+  close: 'M3 3L9 9M9 3L3 9',
+  max: 'M2.5 2.5H9.5V9.5H2.5Z M2.5 4.5H9.5',
+  restore: 'M4.5 2.5H9.5V7.5 M2.5 4.5H7.5V9.5H2.5Z',
+  min: 'M3 8.5H9',
+  session: 'M1.5 2.5H10.5V8.5H1.5Z M4 10.5H8 M6 8.5V10.5 M3.5 6.5L5 5L6.5 6L8.5 4',
+  klog: 'M2.5 1.5H9.5V10.5H2.5Z M4 4H8 M4 6H8 M4 8H6.5',
+  config: 'M2 3.5H10 M2 8.5H10 M4.5 2V5 M7.5 7V10',
+  terminal: 'M1.5 2.5H10.5V9.5H1.5Z M3.5 5L5 6.25L3.5 7.5 M6 7.5H8.5',
+  generic: 'M2.5 2.5H9.5V9.5H2.5Z',
+  fullscreen: 'M1.5 4V1.5H4 M8 1.5H10.5V4 M10.5 8V10.5H8 M4 10.5H1.5V8',
+  windowed: 'M4 1.5V4H1.5 M10.5 4H8V1.5 M8 10.5V8H10.5 M1.5 8H4V10.5',
+  run: 'M2.5 2.5L9.5 6L2.5 9.5Z',
+};
+
+export function Glyph({ id, size = 12, title }: { id: GlyphId; size?: number; title?: string }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 12 12"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1"
+      shapeRendering="crispEdges"
+      aria-hidden={title ? undefined : true}
+      role={title ? 'img' : undefined}
+    >
+      {title ? <title>{title}</title> : null}
+      <path d={PATHS[id]} />
+    </svg>
+  );
+}

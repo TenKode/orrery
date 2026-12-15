@@ -1,0 +1,30 @@
+.crt {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 2147483000;
+}
+/* Fallback when WebGL is unavailable: static scanlines and vignette in CSS. */
+.crt[data-fallback='css'] {
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+/* Phosphor: bright text gets a faint bloom when the CRT layer is on. */
+[data-crt='full'] .phosphor,
+[data-crt='full'] .win.focused .win-name {
+  text-shadow: 0 0 2px rgba(237, 237, 237, 0.35);
+}
+
+/* Fullscreen: the bezel. A thin inner shadow band as if the image sits behind glass. */
+[data-fullscreen='on'] #root::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px #000, inset 0 0 40px 6px rgba(0, 0, 0, 0.85);
+  z-index: 2147482000;
+}

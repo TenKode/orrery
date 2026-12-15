@@ -1,0 +1,30 @@
+.mob {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+}
+.mob-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-hi);
+  font-size: var(--fs-meta);
+  letter-spacing: var(--track-label);
+}
+.mob-body {
+  padding: 12px;
+  overflow: auto;
+}
+.mob-body p {
+  margin: 0 0 10px;
+}
+.mob-dim {
+  color: var(--ink-dim);
+}
+.mob-log {
+  color: var(--ink-dim);
+  font-size: var(--fs-meta);
+  white-space: pre-wrap;
+}

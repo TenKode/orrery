@@ -1,0 +1,32 @@
+/* ORRERY design tokens. Monochrome by law; --alert is reserved for critical states only. */
+:root {
+  --bg-0: #000000;
+  --bg-1: #0a0a0a;
+  --bg-2: #121212;
+  --bg-3: #1a1a1a;
+  --line: #2a2a2a;
+  --line-mid: #383838;
+  --line-hi: #4a4a4a;
+  --ink-faint: #474747;
+  --ink-dim: #6e6e6e;
+  --ink: #b8b8b8;
+  --ink-hi: #ededed;
+  --alert: #d0342c;
+  --alert-dim: #4a1512;
+
+  --font: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --fs-meta: 11px;
+  --fs-body: 12px;
+  --fs-title: 14px;
+  --lh: 1.45;
+  --track-label: 0.08em;
+
+  --u: 4px;
+  --titlebar-h: 22px;
+  --sysbar-h: 22px;
+  --taskbar-h: 26px;
+
+  --dur-fast: 80ms;
+  --dur: 140ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}

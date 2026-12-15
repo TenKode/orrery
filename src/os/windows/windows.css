@@ -1,0 +1,215 @@
+.win {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-1);
+  border: 1px solid var(--line-mid);
+  animation: win-open 150ms steps(5, end);
+  contain: layout paint;
+}
+.win.focused {
+  border-color: var(--line-hi);
+}
+.win.max {
+  border-color: var(--line);
+}
+.win.dragging {
+  opacity: 0.92;
+  will-change: left, top;
+}
+.win.dragging .win-body {
+  pointer-events: none;
+}
+
+@keyframes win-open {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.win-title {
+  flex: 0 0 var(--titlebar-h);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px 0 8px;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  touch-action: none;
+}
+.win.focused .win-title {
+  color: var(--ink);
+  background: repeating-linear-gradient(0deg, var(--bg-2) 0 2px, #151515 2px 3px);
+}
+.win-glyph {
+  display: flex;
+  color: var(--ink-dim);
+}
+.win.focused .win-glyph {
+  color: var(--ink-hi);
+}
+.win-name {
+  font-size: var(--fs-meta);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  font-weight: 500;
+}
+.win.focused .win-name {
+  color: var(--ink-hi);
+}
+.win-proc {
+  font-size: var(--fs-meta);
+  color: var(--ink-faint);
+}
+.win-spacer {
+  flex: 1;
+}
+.win-btn {
+  width: 20px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  color: var(--ink-dim);
+}
+.win-btn:hover {
+  background: var(--ink-hi);
+  color: var(--bg-0);
+}
+.win-btn.close:hover {
+  background: var(--alert);
+  color: var(--bg-0);
+}
+
+.win-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.win-rs {
+  position: absolute;
+  touch-action: none;
+  z-index: 2;
+}
+.rs-n,
+.rs-s {
+  left: 6px;
+  right: 6px;
+  height: 5px;
+  cursor: ns-resize;
+}
+.rs-n {
+  top: -3px;
+}
+.rs-s {
+  bottom: -3px;
+}
+.rs-e,
+.rs-w {
+  top: 6px;
+  bottom: 6px;
+  width: 5px;
+  cursor: ew-resize;
+}
+.rs-e {
+  right: -3px;
+}
+.rs-w {
+  left: -3px;
+}
+.rs-ne,
+.rs-nw,
+.rs-se,
+.rs-sw {
+  width: 10px;
+  height: 10px;
+}
+.rs-ne {
+  top: -3px;
+  right: -3px;
+  cursor: nesw-resize;
+}
+.rs-sw {
+  bottom: -3px;
+  left: -3px;
+  cursor: nesw-resize;
+}
+.rs-nw {
+  top: -3px;
+  left: -3px;
+  cursor: nwse-resize;
+}
+.rs-se {
+  bottom: -3px;
+  right: -3px;
+  cursor: nwse-resize;
+}
+
+/* Corner registration ticks on the focused window. */
+.win-tick {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-color: var(--ink-hi);
+  border-style: solid;
+  border-width: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+.win.focused:not(.max) .win-tick {
+  opacity: 1;
+}
+.win-tick.tl {
+  top: -2px;
+  left: -2px;
+  border-top-width: 2px;
+  border-left-width: 2px;
+}
+.win-tick.tr {
+  top: -2px;
+  right: -2px;
+  border-top-width: 2px;
+  border-right-width: 2px;
+}
+.win-tick.bl {
+  bottom: -2px;
+  left: -2px;
+  border-bottom-width: 2px;
+  border-left-width: 2px;
+}
+.win-tick.br {
+  bottom: -2px;
+  right: -2px;
+  border-bottom-width: 2px;
+  border-right-width: 2px;
+}
+
+.win-fault {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+.win-fault-head {
+  color: var(--alert);
+  letter-spacing: var(--track-label);
+}
+.win-fault-msg {
+  color: var(--ink-dim);
+}
+
+.snap-preview {
+  position: absolute;
+  border: 1px dashed var(--ink-dim);
+  background: repeating-linear-gradient(45deg, transparent 0 6px, rgba(237, 237, 237, 0.025) 6px 7px);
+  pointer-events: none;
+  z-index: 100000;
+}

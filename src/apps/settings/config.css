@@ -1,0 +1,19 @@
+.cfg {
+  height: 100%;
+  overflow: auto;
+  padding: 12px 14px;
+}
+.cfg-note {
+  margin: 4px 0 0;
+  color: var(--ink-dim);
+  font-size: var(--fs-meta);
+  max-width: 60ch;
+}
+.cfg-purge {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.cfg-purge .ui-input {
+  width: 96px;
+}
