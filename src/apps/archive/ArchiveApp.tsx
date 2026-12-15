@@ -5,7 +5,7 @@ import { allDocuments, getDocument, readLevel, renderBody, search } from '../../
 import { CLEARANCE_NAMES } from '../../engine';
 import type { AppProps } from '../../os/apps';
 import { useAppRequest } from '../../os/requests';
-import { useSim, useSystem } from '../../os/system';
+import { useOs, useSim, useSystem } from '../../os/system';
 import './archive.css';
 
 const TYPES: readonly (DocType | 'all')[] = ['all', 'incident', 'directive', 'memo', 'research', 'intercept', 'surveillance', 'register', 'audit', 'dossier'];
@@ -16,7 +16,9 @@ function useScope(): ArchiveScope {
   const incidents = useSim((s) => s.world.incidents);
   const intercepts = useSim((s) => s.world.intercepts);
   const flags = useSim((s) => s.flags);
-  return useMemo(() => ({ world: { incidents, intercepts }, flags }), [incidents, intercepts, flags]);
+  const operator = useSim((s) => s.operator);
+  const firstContact = useSim((s) => s.firstContact);
+  return useMemo(() => ({ world: { incidents, intercepts }, flags, self: { operator, firstContact } }), [incidents, intercepts, flags, operator, firstContact]);
 }
 
 export function ArchiveApp(_props: AppProps) {
@@ -127,7 +129,10 @@ function DocumentView({ doc, scope, onRef, onBack }: { doc: ArchiveDocument; sco
   const clearance = useSim((s) => s.clearance);
   const level = readLevel(doc, clearance, scope.flags);
   const released = level > clearance;
-  const body = useMemo(() => renderBody(doc, level), [doc, level]);
+  const flags = scope.flags;
+  const body = useMemo(() => renderBody(doc, level, flags), [doc, level, flags]);
+  const locked = doc.cipher !== undefined && !(flags ?? []).includes(`solved:${doc.cipher}`);
+  const os = useOs();
   const readable = body !== null;
   const reported = useRef(false);
 
@@ -171,7 +176,14 @@ function DocumentView({ doc, scope, onRef, onBack }: { doc: ArchiveDocument; sco
         <div className="arc-caveat">{doc.caveat}</div>
       </header>
       <h2 className="arc-title phosphor">{doc.title}</h2>
-      {body ? (
+      {body && locked ? (
+        <div className="arc-cipher">
+          <Body paras={body} />
+          <button type="button" className="ui-btn" onClick={() => os.openApp('decrypt', doc.cipher)}>
+            Open in workbench
+          </button>
+        </div>
+      ) : body ? (
         <Body paras={body} />
       ) : (
         <div className="arc-denied" role="alert">

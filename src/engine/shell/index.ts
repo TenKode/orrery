@@ -8,7 +8,7 @@ import { tokenize } from './parser';
 import type { Effect, Io, OutLine, ShellEnv, ShellResult } from './types';
 
 export type { AppRef, Effect, OutLine, ShellEnv, ShellResult, Tone } from './types';
-export { COMMAND_NAMES } from './commands';
+export { COMMAND_NAMES, attemptFrom } from './commands';
 
 const MAX_LINE = 512;
 const LOCKDOWN_ALLOWED: ReadonlySet<string> = new Set(['override', 'status', 'help', 'clear', 'who', 'date', 'man', 'history', 'whoami']);
@@ -48,7 +48,8 @@ export function execute(input: string, env: ShellEnv): ShellResult {
   if (world.active.some((e) => e.kind === 'instability') && fnv1a(`${line}:${env.state.tick}`) % 3 === 0) {
     io.out(`T-11: response timeout from ORRERY-1 after ${1 + (env.state.tick % 4)}.${(env.state.tick * 7) % 10} s; retrying`, 'warn');
   }
-  if (!cmd) {
+  // A secret command above the operator's clearance does not exist, as far as they can tell.
+  if (!cmd || (cmd.secret && (cmd.minClearance ?? 1) > env.state.clearance)) {
     io.err(`orrery: ${name}: command not found`);
   } else if ((cmd.minClearance ?? 1) > env.state.clearance) {
     io.err(`${cmd.name}: permission denied (requires C${cmd.minClearance})`);
@@ -93,7 +94,7 @@ export function complete(input: string, env: ShellEnv): Completion {
         candidates = env.apps.filter((a) => a.minClearance <= env.state.clearance).map((a) => a.exec);
         break;
       case 'doc':
-        candidates = position === 1 && !/^[A-Z]{3}-/i.test(current) ? ['read'] : allDocuments({ world: env.state.world }).map((d) => d.id);
+        candidates = position === 1 && !/^[A-Z]{3}-/i.test(current) ? ['read'] : allDocuments({ world: env.state.world, self: { operator: env.state.operator, firstContact: env.state.firstContact } }).map((d) => d.id);
         break;
       case 'node':
         candidates = nodeIds(env.state);

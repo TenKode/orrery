@@ -128,3 +128,32 @@
   color: var(--ink-dim);
   max-width: 52ch;
 }
+.mail-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.mail-note.warn {
+  color: var(--ink-hi);
+}
+.mail-compose {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.mail-compose-head {
+  margin-bottom: 6px;
+  color: var(--ink-dim);
+  font-size: var(--fs-meta);
+}
+.mail-compose textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  min-height: 80px;
+  line-height: 1.5;
+}
+.mail-compose textarea.ui-input {
+  text-transform: none;
+}

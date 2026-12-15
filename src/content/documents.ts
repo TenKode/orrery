@@ -1,10 +1,11 @@
+import { MORE_DOCUMENTS } from './documents-more';
 import type { ArchiveDocument } from './types';
 
 /**
- * The archive, in story order. Phase 2 ships the opening chapter: everything a C1 or C2
- * operator can read, plus the headers of what lies above them.
+ * The archive, in story order: the opening chapter an operator meets first.
+ * The rest is in documents-more.ts.
  */
-export const DOCUMENTS: readonly ArchiveDocument[] = [
+const OPENING: readonly ArchiveDocument[] = [
   {
     id: 'GEN-0000-0001',
     title: 'Operator orientation',
@@ -224,8 +225,17 @@ Recommendation: reassign T-11 as planned. Monitor.`,
     clearance: 3,
     date: '2019-04-12',
     caveat: 'PERSONNEL',
-    refs: ['MEM-2026-1102'],
-    body: `Sealed until GRAPHITE.`,
+    refs: ['MEM-2026-1102', 'LED-2025-0912'],
+    cipher: 'vig-reyes',
+    body: `REYES, Mira. LEDGER: matching clerk 2019 to 2023, then registrar's desk at terminal T-11.
+
+Assessment on enrolment: meticulous. Reads in the right order. Asks for source material rather than summaries.
+
+In 2025 she extended the interval series by hand, from the raw register rather than LEDGER's filed summary, and arrived at the convergence date without being told it. She then asked two questions in writing. Why the date was not a date in the past. Who would be sitting at T-11 on it.
+
+Released by the Directorate on 2 November 2026. No reason recorded.
+
+Note by AXIOM: she did not leave the building by any door we watch. Her badge last read at Sublevel B4, rack 11, at 03:11.`,
   },
   {
     id: 'INT-1990-0102',
@@ -235,8 +245,17 @@ Recommendation: reassign T-11 as planned. Monitor.`,
     clearance: 3,
     date: '1990-01-02',
     caveat: 'ORCON',
-    refs: ['INC-1983-0001'],
-    body: `Sealed until GRAPHITE.`,
+    refs: ['INC-1983-0001', 'RES-2009-0007'],
+    body: `Station KV, 4.1 MHz, 02 January 1990, 02:51:06 local. Duration 11 seconds. Modulated, which precursors never are.
+
+> CW keying, 12 words per minute, plain language.
+> CONTINUITY CONTINUITY CONTINUITY DE [[4:FDY]] [[4:TALLOW]]
+
+The call sign does not match any station in the international list. Direction finding gave no bearing; the signal arrived equally on every antenna in the array.
+
+No echo was found. The intercept was registered as a precursor of unknown class and left open.
+
+LEDGER annotation, 2009-11-30: [[4:matched. See RES-2009-0007. The echo is FOUNDRY's own transmission, nineteen years later.]]`,
   },
   {
     id: 'DIR-2026-0009',
@@ -246,8 +265,20 @@ Recommendation: reassign T-11 as planned. Monitor.`,
     clearance: 3,
     date: '2026-09-09',
     caveat: 'ORCON',
-    refs: ['LED-2004-0031'],
-    body: `Sealed until GRAPHITE.`,
+    refs: ['LED-2004-0031', 'LED-2025-0912'],
+    body: `To all departments, GRAPHITE and above.
+
+1. LEDGER's extrapolation of the interval series places the convergence within the current operating year. The date is held by the Directorate and is not to be computed independently. [[4:It has been computed independently. See LED-2025-0912.]]
+
+2. CHORUS will hold two teams at readiness from 1 December. They will not be positioned until SIGHT reports a precursor whose echo is predicted at a fixed site.
+
+3. Terminal T-11 will be staffed. The Directorate attaches no significance to this beyond continuity of watch.
+
+4. No department will transmit on 4.1 MHz between now and the convergence. FOUNDRY is reminded that this includes tests.
+
+5. After the convergence the register will be closed and lodged as directed in DIR-1983-0001, paragraph 3.
+
+H. Vane, for the Directorate.`,
   },
   {
     id: 'RES-2009-0007',
@@ -257,7 +288,20 @@ Recommendation: reassign T-11 as planned. Monitor.`,
     clearance: 4,
     date: '2009-11-30',
     caveat: 'ORCON',
-    refs: ['LED-2004-0031'],
-    body: `Sealed until OBSIDIAN.`,
+    refs: ['LED-2004-0031', 'AXM-2009-1130', 'INT-1990-0102'],
+    body: `Project TALLOW asked whether the Office could place a message into the record rather than only receive from it.
+
+Method. A transmitter at FDY-LAB keyed a plain-language CW message on 4.1 MHz at 02:51 on 14 November 2009: one word, CONTINUITY, with FOUNDRY's project call sign. The message was transmitted once. No reply was expected, and none was requested.
+
+Result. The transmission was received. Not in 2009: LEDGER matched it, in every particular of drift and keying, to the open intercept INT-1990-0102, recorded at KV nineteen years earlier and never explained.
+
+Conclusion. Messages sent on the channel arrive before they are sent. The 11.04 second lead is not a limit. It is the smallest interval the channel has been observed to use.
+
+FOUNDRY recommends that the project continue, and that the Office ask itself how many precursors in the register it has already sent.
+
+O. Lund, V. Kessler. FOUNDRY.`,
   },
 ];
+
+/** Every authored case, opening chapter first. */
+export const DOCUMENTS: readonly ArchiveDocument[] = [...OPENING, ...MORE_DOCUMENTS];

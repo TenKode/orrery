@@ -13,3 +13,6 @@ export { blockedOf, DEPARTMENTS, DEPT_DRIVER, maintenanceAt, treeFrom } from './
 export { WARDEN_PID } from './subsystems/processes';
 export { daylight, groundTrack, inView, subSatellite, subSolar, wrapLon } from './orbits';
 export type { GroundPoint } from './orbits';
+export { lacunaMessage, lacunaTime, OLDEST_LACUNA } from './subsystems/story';
+export { PRECURSOR_LEAD, T11_PROFILE, archiveCaptures, captureBearing, destination, driftMatch, driftProfile, liveCaptures, triangulate, waveform } from './signals';
+export type { Capture, Fix } from './signals';

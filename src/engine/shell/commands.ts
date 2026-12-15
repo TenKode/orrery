@@ -2,11 +2,15 @@ import type { FsContext, FsDir, FsNode } from '../../content/types';
 import type { ArchiveScope } from '../archive';
 import { getDocument, plainText, readLevel, renderBody, search } from '../archive';
 import { standing } from '../clearance';
+import { PUZZLES, puzzleById, puzzleForFile } from '../../content/puzzles';
+import type { Attempt } from '../puzzles';
+import { check, checksumBlocks, rotorCipher, substitutionCipher, vigenere } from '../puzzles';
 import { fnv1a } from '../rng';
 import type { ClearanceLevel } from '../types';
 import { CLEARANCE_NAMES, CORE_COUNT, MEM_TOTAL_MIB, TICK_MS } from '../types';
 import { normalize, tilde } from '../vfs';
 import { NET_COMMANDS } from './netcommands';
+import { STORY_COMMANDS } from './storycommands';
 import { WORLD_COMMANDS } from './worldcommands';
 import { splitFlags } from './parser';
 import type { Command, Io, ShellEnv } from './types';
@@ -28,7 +32,7 @@ export function fsContext(env: ShellEnv): FsContext {
 }
 
 export function archiveScope(env: ShellEnv): ArchiveScope {
-  return { world: env.state.world, flags: env.state.flags };
+  return { world: env.state.world, flags: env.state.flags, self: { operator: env.state.operator, firstContact: env.state.firstContact } };
 }
 
 /** Deterministic damage for corrupted files: the same file always breaks the same way. */
@@ -57,7 +61,7 @@ function printDocument(id: string, env: ShellEnv, io: Io): boolean {
     io.err(`archive: no case ${id.toUpperCase()}`);
     return false;
   }
-  const body = renderBody(doc, readLevel(doc, env.state.clearance, env.state.flags));
+  const body = renderBody(doc, readLevel(doc, env.state.clearance, env.state.flags), env.state.flags);
   const banner = `${lvl(doc.clearance)} // ${doc.dept} // ${doc.caveat}`;
   io.out(banner, 'hi');
   io.out(`${doc.id}   ${doc.title.toUpperCase()}`, 'hi');
@@ -128,6 +132,53 @@ function listing(env: ShellEnv, io: Io, args: readonly string[], cmd: string): v
   for (let i = 0; i < names.length; i += perRow) io.out(names.slice(i, i + perRow).map((n) => n.padEnd(width)).join('').trimEnd());
   const sealed = entries.filter(locked).length;
   if (sealed > 0) io.out(`${sealed} sealed above your clearance`, 'dim');
+}
+
+/** Enciphered files print as stored, or as plaintext once solved. */
+function printPuzzle(id: string, env: ShellEnv, io: Io): void {
+  const p = puzzleById(id);
+  if (!p) return;
+  const solved = env.state.flags.includes(`solved:${p.id}`);
+  if (solved && p.kind !== 'signal') {
+    io.out(`-- decrypted copy (${p.kind}) --`, 'dim');
+    for (const line of wrap(p.plain, Math.min(76, (env.cols ?? 80) - 2))) io.out(line);
+    return;
+  }
+  switch (p.kind) {
+    case 'substitution':
+      for (const line of wrap(substitutionCipher(p), Math.min(76, (env.cols ?? 80) - 2))) io.out(line, 'hi');
+      break;
+    case 'rotor':
+      for (const line of wrap(rotorCipher(p), Math.min(76, (env.cols ?? 80) - 2))) io.out(line, 'hi');
+      break;
+    case 'vigenere':
+      for (const line of wrap(vigenere(p.plain, p.key), Math.min(76, (env.cols ?? 80) - 2))) io.out(line, 'hi');
+      break;
+    case 'signal':
+      io.out(solved ? `capture decoded: ${p.answer}` : 'raw capture: 1 channel, unsigned samples. not printable.', 'dim');
+      break;
+    case 'checksum':
+      checksumBlocks(p).forEach((b, i) => {
+        const hex = b.bytes.map((x) => x.toString(16).padStart(2, '0')).join(' ');
+        io.out(`${(i * 16).toString(16).padStart(4, '0')}  ${hex}  | ${b.sum.toString(16).padStart(2, '0')}`, 'dim');
+      });
+      io.out('16-byte blocks, checksum after the bar. the dump does not load.', 'warn');
+      break;
+  }
+  io.out(`decrypt ${p.file}`, 'dim');
+}
+
+function wrap(text: string, width: number): string[] {
+  const out: string[] = [];
+  let line = '';
+  for (const w of text.split(' ')) {
+    if (line && line.length + 1 + w.length > width) {
+      out.push(line);
+      line = w;
+    } else line = line ? `${line} ${w}` : w;
+  }
+  if (line) out.push(line);
+  return out;
 }
 
 const BASE_COMMANDS: readonly Command[] = [
@@ -279,6 +330,8 @@ const BASE_COMMANDS: readonly Command[] = [
         const text = env.vfs.read(node, fsContext(env));
         if (text.startsWith('@doc:')) {
           printDocument(text.slice(5), env, io);
+        } else if (text.startsWith('@puzzle:')) {
+          printPuzzle(text.slice(8), env, io);
         } else {
           const shown = node.corrupted ? corrupt(text, abs) : text;
           for (const line of shown.split('\n')) io.out(line, node.corrupted ? 'dim' : 'normal');
@@ -467,11 +520,53 @@ const BASE_COMMANDS: readonly Command[] = [
   },
   {
     name: 'decrypt',
-    usage: 'decrypt <file>',
+    usage: 'decrypt [file | case] [answer | --hint]',
     summary: 'open a file in the decryption workbench',
+    detail:
+      'With no argument, lists the enciphered material you can reach.\nA file path or an archive case number opens it in the workbench.\n\nFrom a terminal alone, give the answer after the file:\n  substitution  the 26 cipher letters standing for A to Z, ? where unknown\n  vigenere      the key\n  rotor         three rotor settings, e.g. 3 14 9\n  signal        the word the carrier keys\n  checksum      the number of the bad block\n--hint        ask AXIOM for a hint (noted for your review)',
     minClearance: 2,
-    run(_args, _env, io) {
-      io.err('decrypt: workbench not mounted');
+    completes: 'path',
+    run(args, env, io) {
+      const s = env.state;
+      const { flags, rest } = splitFlags(args);
+      const arg = rest[0];
+      if (!arg) {
+        io.out('enciphered material:', 'dim');
+        for (const p of PUZZLES) {
+          const open = p.clearance <= s.clearance;
+          const solved = s.flags.includes(`solved:${p.id}`);
+          io.out(`  ${(open ? p.file : '(sealed)').padEnd(36)} ${p.kind.padEnd(13)} ${solved ? 'decrypted' : open ? 'open' : `C${p.clearance}`}`, solved ? 'normal' : open ? 'hi' : 'dim');
+        }
+        return;
+      }
+      const abs = arg.includes('/') || arg.startsWith('.') || arg.startsWith('~') ? normalize(arg, env.cwd, env.vfs.home) : arg;
+      const p = puzzleForFile(abs);
+      if (!p) return io.err(`decrypt: ${arg}: not enciphered, or not a format the workbench reads`);
+      if (p.clearance > s.clearance) return denied(io, 'decrypt', p.file, p.clearance, `decrypt:${p.id}`);
+      const solved = s.flags.includes(`solved:${p.id}`);
+      if (flags.has('hint')) {
+        const taken = s.flags.includes(`hint:${p.id}:2`) ? 2 : s.flags.includes(`hint:${p.id}:1`) ? 1 : 0;
+        const n = Math.min(2, taken + 1);
+        if (taken < 2 && !solved) io.intent({ type: 'puzzle/hint', id: p.id });
+        for (let i = 0; i < n; i++) io.out(`hint ${i + 1}: ${p.hints[i]}`, i === n - 1 ? 'hi' : 'dim');
+        if (taken < 2 && !solved) io.out('axiomd: hint noted. your clearance review will take longer.', 'dim');
+        return;
+      }
+      const answer = rest.slice(1).join(' ').trim();
+      if (!answer) {
+        io.out(`cryptd: ${p.file} loaded (${p.kind})`, 'dim');
+        io.effect({ type: 'open', appId: 'decrypt', arg: p.id });
+        if (!solved) io.out(`no workbench? answer here: decrypt ${arg} <answer>  (help decrypt)`, 'dim');
+        return;
+      }
+      if (solved) return io.out(`cryptd: ${p.file} is already decrypted. cat it.`, 'dim');
+      const attempt = attemptFrom(p.kind, answer);
+      if (!attempt) return io.err(`decrypt: that is not a ${p.kind} answer. see 'help decrypt'`);
+      io.intent({ type: 'puzzle/solve', id: p.id, attempt });
+      if (check(p, attempt)) {
+        io.out(`cryptd: ${p.file}: plaintext recovered.`, 'hi');
+        io.out(p.after);
+      } else io.err(`cryptd: ${p.file}: does not decrypt. attempt logged.`);
     },
   },
   {
@@ -551,5 +646,34 @@ const BASE_COMMANDS: readonly Command[] = [
   },
 ];
 
-export const COMMANDS: readonly Command[] = [...BASE_COMMANDS, ...NET_COMMANDS, ...WORLD_COMMANDS];
+/** Reads a typed answer as an attempt for a puzzle kind; null if it cannot be one. */
+export function attemptFrom(kind: Attempt['kind'], answer: string): Attempt | null {
+  const a = answer.trim().toUpperCase();
+  switch (kind) {
+    case 'substitution': {
+      const alpha = a.replace(/\s+/g, '');
+      if (!/^[A-Z?]{26}$/.test(alpha)) return null;
+      const mapping: Record<string, string> = {};
+      [...alpha].forEach((c, i) => {
+        if (c !== '?') mapping[c] = String.fromCharCode(65 + i);
+      });
+      return { kind, mapping };
+    }
+    case 'vigenere':
+      return /^[A-Z]+$/.test(a) ? { kind, key: a } : null;
+    case 'rotor': {
+      const n = a.split(/[\s,]+/).map(Number);
+      if (n.length !== 3 || n.some((x) => !Number.isInteger(x) || x < 0 || x > 25)) return null;
+      return { kind, rotors: [n[0] ?? 0, n[1] ?? 0, n[2] ?? 0] };
+    }
+    case 'signal':
+      return /^[A-Z]+$/.test(a) ? { kind, word: a } : null;
+    case 'checksum': {
+      const b = Number(a);
+      return Number.isInteger(b) && b >= 0 ? { kind, block: b } : null;
+    }
+  }
+}
+
+export const COMMANDS: readonly Command[] = [...BASE_COMMANDS, ...NET_COMMANDS, ...WORLD_COMMANDS, ...STORY_COMMANDS];
 export const COMMAND_NAMES: readonly string[] = COMMANDS.map((c) => c.name);

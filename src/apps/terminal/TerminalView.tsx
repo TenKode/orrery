@@ -129,6 +129,7 @@ export function TerminalView({ focused, onReady }: { focused: boolean; onReady?:
         else if (e.type === 'open') os.openApp(e.appId, e.arg);
         else if (e.type === 'reboot') window.setTimeout(() => os.reboot(), 600);
         else if (e.type === 'purge') window.setTimeout(() => os.purge(), 900);
+        else if (e.type === 'lacuna') window.setTimeout(() => os.lacuna(), 700);
       }
       if (cleared) {
         queue.current = [];

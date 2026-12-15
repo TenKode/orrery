@@ -106,8 +106,8 @@ describe('shell', () => {
   });
 
   it('renders corrupted files deterministically', () => {
-    const a = terminal().text('cat /tmp/core.1104');
-    const b = terminal().text('cat /tmp/core.1104');
+    const a = terminal().text('cat /tmp/clk2d.core');
+    const b = terminal().text('cat /tmp/clk2d.core');
     expect(a).toBe(b);
     expect(a).toMatch(/failed parity/);
   });
@@ -169,7 +169,7 @@ describe('progression', () => {
     expect(s.log.some((l) => l.text.includes('granted C2 ASH'))).toBe(true);
     // ASH material is now readable.
     expect(t.text('archive read LED-2004-0031')).toContain('1,204');
-    expect(t.text('clearance request')).toMatch(/no criteria published/);
+    expect(t.text('clearance request')).toMatch(/criteria outstanding for C3 GRAPHITE/);
   });
 
   it('a review re-checks criteria at decision time', () => {

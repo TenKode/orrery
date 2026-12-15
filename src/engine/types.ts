@@ -3,6 +3,7 @@
 import type { Proto, ProcOwner } from '../content/network';
 import type { Department } from '../content/types';
 import type { OpPhase } from '../content/world';
+import type { Attempt } from './puzzles';
 
 export const TICK_MS = 250;
 /** Upper bound on ticks replayed after the tab was hidden: 30 minutes of simulation. */
@@ -130,7 +131,8 @@ export interface Operation {
   readonly compromised: boolean;
 }
 
-export type MailKind = 'staff' | 'notice' | 'incident' | 'warden' | 'system';
+/** 'sent' is the operator's own reply, kept in the sent folder. */
+export type MailKind = 'staff' | 'notice' | 'incident' | 'warden' | 'system' | 'sent';
 
 export interface Mail {
   readonly id: string;
@@ -290,5 +292,13 @@ export type Intent =
   | { readonly type: 'away'; readonly from: number; readonly to: number }
   /** Mail read by the operator; story mail is remembered. */
   | { readonly type: 'mail/read'; readonly id: string }
+  /** Submit a solution in the decryption workbench. The engine checks it. */
+  | { readonly type: 'puzzle/solve'; readonly id: string; readonly attempt: Attempt }
+  /** Take the next hint for a puzzle. Each hint lengthens the next clearance review. */
+  | { readonly type: 'puzzle/hint'; readonly id: string }
+  /** Reply to a message. Only some correspondents are listening. */
+  | { readonly type: 'mail/reply'; readonly id: string; readonly text: string }
+  /** Compose a precursor in LACUNA. */
+  | { readonly type: 'lacuna/send'; readonly text: string }
   /** Start an event now (development and tests only; the shell never sends it). */
   | { readonly type: 'event/force'; readonly kind: EventKind };

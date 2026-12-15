@@ -1,0 +1,147 @@
+.lv {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-0);
+}
+.lv-index {
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+}
+.lv-index ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lv-h {
+  padding: 6px 8px;
+  font-size: var(--fs-meta);
+  color: var(--ink-dim);
+  letter-spacing: var(--track-label);
+  border-bottom: 1px solid var(--line);
+}
+.lv-file {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  width: 100%;
+  padding: 5px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--bg-3);
+}
+.lv-file:hover {
+  background: var(--bg-2);
+}
+.lv-file.sel {
+  background: var(--bg-3);
+  color: var(--ink-hi);
+}
+.lv-file.sealed {
+  color: var(--ink-faint);
+}
+.lv-c {
+  font-size: var(--fs-meta);
+  color: var(--ink-dim);
+}
+.lv-title {
+  grid-column: 1 / span 2;
+  font-size: var(--fs-meta);
+  color: var(--ink-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lv-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.lv-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.lv-grep {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+.lv-grep input {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg-0);
+  border: 1px solid var(--line-mid);
+  padding: 2px 6px;
+  color: var(--ink-hi);
+}
+.lv-grep input:focus {
+  border-color: var(--ink-hi);
+}
+.lv-bar .ui-btn.on {
+  background: var(--ink-hi);
+  color: var(--bg-0);
+}
+.lv-count {
+  font-size: var(--fs-meta);
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+.lv-lines {
+  flex: 1;
+  overflow: auto;
+  padding: 4px 0;
+  font-size: var(--fs-body);
+}
+.lv-line {
+  display: grid;
+  grid-template-columns: 6ch 20ch 10ch 1fr;
+  gap: 10px;
+  padding: 0 8px;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+.lv-line:hover {
+  background: var(--bg-2);
+}
+.lv-seq,
+.lv-src {
+  color: var(--ink-faint);
+}
+.lv-ts {
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+.lv-text {
+  white-space: pre-wrap;
+}
+.lv-line.warn .lv-text {
+  color: var(--ink-hi);
+}
+.lv-line.crit .lv-text {
+  color: var(--ink-hi);
+  font-weight: 700;
+}
+.lv-line.bad .lv-ts {
+  background: var(--ink-hi);
+  color: var(--bg-0);
+  padding: 0 2px;
+}
+.lv-none {
+  padding: 12px;
+  color: var(--ink-dim);
+}
+.lv-sealed {
+  padding: 30px;
+  color: var(--ink-dim);
+}
+.lv-stamp {
+  display: inline-block;
+  border: 1px solid var(--ink-dim);
+  padding: 4px 10px;
+  letter-spacing: 0.3em;
+  margin-bottom: 10px;
+}

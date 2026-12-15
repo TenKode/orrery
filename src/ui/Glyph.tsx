@@ -18,7 +18,9 @@ export type GlyphId =
   | 'netmon'
   | 'diag'
   | 'ops'
-  | 'mail';
+  | 'mail'
+  | 'decrypt'
+  | 'signal';
 
 const PATHS: Record<GlyphId, string> = {
   close: 'M3 3L9 9M9 3L3 9',
@@ -39,6 +41,8 @@ const PATHS: Record<GlyphId, string> = {
   diag: 'M1.5 6H3.5L4.5 3L6 9L7.5 4.5L8.5 6H10.5',
   ops: 'M6 1.5V10.5 M1.5 6H10.5 M3 3L9 9 M6 3.5A2.5 2.5 0 1 1 5.99 3.5',
   mail: 'M1.5 2.5H10.5V9.5H1.5Z M1.5 2.5L6 6.5L10.5 2.5',
+  decrypt: 'M3.5 5.5V3.5A2.5 2.5 0 0 1 8.5 3.5V5.5 M2.5 5.5H9.5V10.5H2.5Z M6 7.5V8.5',
+  signal: 'M1.5 6H3L4 2.5L5.5 9.5L7 4L8 7.5L9 6H10.5',
 };
 
 export function Glyph({ id, size = 12, title }: { id: GlyphId; size?: number; title?: string }) {

@@ -1,5 +1,6 @@
 import { DOCUMENTS } from './documents';
 import { NODES, RELAY_COUNT } from './network';
+import { LOG_ARCHIVES, logText } from './logs';
 import type { FsContext, FsDir, FsFile, FsNode } from './types';
 
 /**
@@ -178,6 +179,63 @@ note: sample ahead of master by 11.040 s
 note: sample ahead of master by 11.040 s
 note: they are not samples`;
 
+const SIGHT_SPOOL = `Material SIGHT stations could not, or would not, send over the station link.
+Hand-enciphered notes, raw captures. Open with: decrypt <file>
+`;
+
+const FOUNDRY_README = `TALLOW material, FOUNDRY copy. AXIOM holds the other copy.
+The transmit log is enciphered on the three-rotor machine. Do not ask LEDGER for the settings.
+They have them.
+`;
+
+const REYES_DIFF = `--- register, as filed
++++ register, as computed
+@@ interval series @@
+ 1984  81.0 days
+ 1990  40.4 days
+ 1997  20.3 days
+ 2004   2.6 days     <- filed; should be 10.1 by the series. LEDGER rounded.
++2004  10.1 days
++2011   5.06 days
++2018   2.53 days
++2025   1.27 days
++...   halving every 7 years and a little
++converges: see dates.txt
+`;
+
+const reyesDates = (c: FsContext) => `the series converges on a single instant.
+I did it by hand three times. the instant is not in the past.
+
+  ${stamp(c.firstContact)} Z
+
+that is when someone first sits at T-11 after me.
+I asked who. they released me the next morning.
+-- m.r.
+`;
+
+const openList = (c: FsContext) => {
+  const closed = c.flags.includes('lacuna:sent');
+  const msg = c.flags.find((f) => f.startsWith('lacuna:msg:'))?.slice(11) ?? '';
+  return [
+    '# open lacunae: precursors with no echo, oldest first. LEDGER.',
+    closed ? `PRC-1986-0007  KV  1986-02-11 02:51:06  CLOSED  echo: T-11 "${msg}"` : 'PRC-1986-0007  KV  1986-02-11 02:51:06  OPEN    no echo in 40 years',
+    'PRC-1991-0233  HL  1991-07-30 11:04:00  OPEN',
+    'PRC-1997-0012  HL  1997-03-02 19:40:22  OPEN    station log dated 2031',
+    'PRC-2003-0871  TR  2003-10-14 02:51:06  OPEN',
+    'PRC-2014-4410  MB  2014-05-05 05:05:05  OPEN',
+    'PRC-2026-????  --  ----------           PENDING the convergence',
+    '',
+  ].join('\n');
+};
+
+const wardenReadme = (c: FsContext) => `this spool belongs to the account that was here before the Office.
+it receives at T-11. it has received from T-11 since 1983.
+
+the operator who writes from T-11 signs as ${c.operator}.
+the account that reads it is called warden because someone has to keep the door.
+you are both. that is not a riddle. it is a shift pattern.
+`;
+
 const LEDGER_README = `/ledger mirrors the Office archive. One file per case number in docs/.
 Material above your clearance is listed but cannot be read.
 
@@ -224,7 +282,7 @@ export function buildFilesystem(ctx: FsContext, commands: readonly string[]): Fs
         dir(home, [file('notes.txt', notes, { mtime: stamp(ctx.firstContact).slice(0, 10) }), file('.handover', handover, { mtime: '2026-11-01' }), RECV], {
           mtime: stamp(ctx.firstContact).slice(0, 10),
         }),
-        dir('mreyes', [file('register.diff', 'sealed', {}), file('dates.txt', 'sealed', {})], { clearance: 3, mtime: '2026-11-01' }),
+        dir('mreyes', [file('register.diff', REYES_DIFF, { mtime: '2026-10-30' }), file('dates.txt', reyesDates, { mtime: '2026-11-01' })], { clearance: 3, mtime: '2026-11-01' }),
       ],
       { mtime: '2026-11-02' },
     ),
@@ -237,11 +295,12 @@ export function buildFilesystem(ctx: FsContext, commands: readonly string[]): Fs
           DOCUMENTS.map((d) => file(`${d.id}.txt`, `@doc:${d.id}`, { clearance: d.clearance, mtime: d.date.slice(0, 10) })),
           { mtime: '2026-12-01' },
         ),
-        dir('.lacunae', [file('open.list', 'sealed')], { clearance: 4, hidden: true, mtime: '????-??-??' }),
+        dir('foundry', [file('tallow-tx.rot', '@puzzle:rotor-tallow', { mtime: '2009-11-14' }), file('README', FOUNDRY_README, { mtime: '2009-12-01' })], { clearance: 3, mtime: '2009-12-01' }),
+        dir('.lacunae', [file('open.list', openList)], { clearance: 4, hidden: true, mtime: '????-??-??' }),
       ],
       { mtime: '2026-12-01' },
     ),
-    dir('tmp', [file('core.1104', CORE_DUMP, { corrupted: true, mtime: '2026-03-01' })], { mtime: '2026-03-01' }),
+    dir('tmp', [file('core.1104', '@puzzle:chk-core', { corrupted: true, mtime: '1983-10-14' }), file('clk2d.core', CORE_DUMP, { corrupted: true, mtime: '2026-03-01' })], { mtime: '2026-03-01' }),
     dir(
       'var',
       [
@@ -251,10 +310,35 @@ export function buildFilesystem(ctx: FsContext, commands: readonly string[]): Fs
             file('boot.log', bootLog, { mtime: 'now' }),
             file('auth.log', authLog, { mtime: 'now' }),
             file('axiom.log', AXIOM_LOG, { clearance: 2, mtime: '2026-12-02' }),
+            dir(
+              'archive',
+              LOG_ARCHIVES.map((a) =>
+                file(a.path.split('/').pop() ?? a.id, (ctx) => logText(a, { operator: ctx.operator, first: ctx.firstContact, second: ctx.time + 11_040 }), {
+                  clearance: a.clearance,
+                  mtime: a.lines[0]?.stamp.slice(0, 10) ?? '1983-11-07',
+                }),
+              ),
+              { mtime: '2022-10-14' },
+            ),
           ],
           { mtime: 'now' },
         ),
-        dir('spool', [dir('warden', [file('README', 'sealed')], { clearance: 5, hidden: true, mtime: '1983-11-07' })], { mtime: '1983-11-07' }),
+        dir(
+          'spool',
+          [
+            dir(
+              'sight',
+              [
+                file('README', SIGHT_SPOOL, { mtime: '2026-04-12' }),
+                file('hl-0412.sub', '@puzzle:sub-hl', { clearance: 2, mtime: '2026-04-12' }),
+                file('carrier-0011.raw', '@puzzle:sig-0011', { clearance: 4, mtime: '2026-11-30' }),
+              ],
+              { mtime: '2026-11-30' },
+            ),
+            dir('warden', [file('README', wardenReadme)], { clearance: 5, hidden: true, mtime: '1983-11-07' }),
+          ],
+          { mtime: '1983-11-07' },
+        ),
       ],
       { mtime: '2026-12-02' },
     ),

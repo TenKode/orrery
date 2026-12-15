@@ -33,7 +33,7 @@ function findMail(s: SimState, handle: string): Mail | undefined {
 }
 
 function printMail(m: Mail, s: SimState, io: Io): void {
-  io.out(`From:    ${sender(m)}${m.kind === 'warden' ? '' : ` <${m.from}>`}`, m.kind === 'warden' ? 'warn' : 'hi');
+  io.out(`From:    ${m.kind === 'sent' ? s.operator : sender(m)}${m.kind === 'warden' ? '' : ` <${m.from}>`}`, m.kind === 'warden' ? 'warn' : 'hi');
   io.out(`To:      ${m.to === 'all' ? 'all staff' : m.to}`, 'dim');
   io.out(`Date:    ${new Date(m.stamp).toISOString().replace('T', ' ').slice(0, 19)} Z${m.stamp > m.time ? '   (header later than delivery)' : ''}`, 'dim');
   io.out(`Subject: ${m.subject}`, 'hi');
@@ -53,21 +53,45 @@ function opLine(op: Operation): string {
 export const WORLD_COMMANDS: readonly Command[] = [
   {
     name: 'mail',
-    usage: 'mail [-a] [message]',
+    usage: 'mail [-a|-s] [message] | mail reply <message> <text>',
     summary: 'read your mail',
-    detail: 'With no argument, lists mail addressed to you, newest first.\n-a         include traffic you were copied on\nmessage    the handle shown in the list, e.g. mail welcome',
+    detail:
+      "With no argument, lists mail addressed to you, newest first.\n-a         include traffic you were copied on\n-s         list replies you have sent\nmessage    the handle shown in the list, e.g. mail welcome\nreply      answer a message: mail reply welcome understood.",
     run(args, env, io) {
       const s = env.state;
+      if (args[0] === 'reply') {
+        const handle = args[1];
+        const text = args.slice(2).join(' ').trim();
+        if (!handle || !text) return io.err('usage: mail reply <message> <text>');
+        const m = findMail(s, handle);
+        if (!m) return io.err(`mail: ${handle}: no such message`);
+        if (m.kind === 'sent') return io.err('mail: that is your own reply');
+        if (m.kind === 'warden' && s.clearance < 4) {
+          io.intent({ type: 'mail/reply', id: m.id, text });
+          return io.err('maild: reply undeliverable: sender has no route');
+        }
+        io.intent({ type: 'mail/reply', id: m.id, text });
+        io.out(m.kind === 'warden' ? 'maild: delivered to UNREG-0 via the T-11 channel key.' : `maild: reply filed for ${sender(m)}. no response expected.`, m.kind === 'warden' ? 'warn' : 'dim');
+        return;
+      }
+      if (args.includes('-s')) {
+        const sent = s.world.mail.filter((m) => m.kind === 'sent').slice().reverse();
+        if (sent.length === 0) return io.out('you have not replied to anything.', 'dim');
+        for (const m of sent.slice(0, 20)) io.out(`  ${mailHandle(m).padEnd(9)} ${day(m.stamp)} ${hm(m.stamp)}  to ${m.to.padEnd(12)} ${m.subject}`);
+        return;
+      }
       const arg = args.find((a) => !a.startsWith('-'));
       if (arg) {
         const m = findMail(s, arg);
         if (!m) return io.err(`mail: ${arg}: no such message`);
         printMail(m, s, io);
+        if (m.kind !== 'sent' && s.flags.includes(`replied:${m.id}`)) io.out('you replied to this message.', 'dim');
+        else if (m.kind !== 'sent') io.out(`answer with 'mail reply ${mailHandle(m)} <text>'`, 'dim');
         io.intent({ type: 'mail/read', id: m.id });
         return;
       }
       const all = args.includes('-a');
-      const list = s.world.mail.filter((m) => all || m.direct).slice().reverse();
+      const list = s.world.mail.filter((m) => m.kind !== 'sent' && (all || m.direct)).slice().reverse();
       if (list.length === 0) return io.out(all ? 'no mail.' : "no mail addressed to you. 'mail -a' shows copied traffic.", 'dim');
       const narrow = (env.cols ?? 80) < 64;
       for (const m of list.slice(0, 20)) {

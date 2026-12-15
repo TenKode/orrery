@@ -6,7 +6,7 @@ import { useAppRequest } from '../../os/requests';
 import { useSim, useSystem } from '../../os/system';
 import './mail.css';
 
-type Folder = 'inbox' | 'traffic';
+type Folder = 'inbox' | 'traffic' | 'sent';
 
 const stamp = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
 const short = (ms: number) => new Date(ms).toISOString().slice(5, 16).replace('T', ' ');
@@ -17,6 +17,8 @@ export function MailApp(_props: AppProps) {
   const mail = useSim((s) => s.world.mail);
   const read = useSim((s) => s.world.read);
   const operator = useSim((s) => s.operator);
+  const flags = useSim((s) => s.flags);
+  const clearance = useSim((s) => s.clearance);
   const [folder, setFolder] = useState<Folder>('inbox');
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -28,12 +30,15 @@ export function MailApp(_props: AppProps) {
     const hit = mail.find((m) => m.id.toLowerCase() === id);
     if (hit) {
       setOpenId(hit.id);
-      setFolder(hit.direct ? 'inbox' : 'traffic');
+      setFolder(hit.kind === 'sent' ? 'sent' : hit.direct ? 'inbox' : 'traffic');
       if (!read.includes(hit.id)) engine.dispatch({ type: 'mail/read', id: hit.id });
     }
   }
 
-  const rows = useMemo(() => mail.filter((m) => (folder === 'inbox' ? m.direct : !m.direct)).slice().reverse(), [mail, folder]);
+  const rows = useMemo(
+    () => mail.filter((m) => (folder === 'sent' ? m.kind === 'sent' : m.kind !== 'sent' && (folder === 'inbox' ? m.direct : !m.direct))).slice().reverse(),
+    [mail, folder],
+  );
   const unread = useMemo(() => mail.filter((m) => m.direct && !read.includes(m.id)).length, [mail, read]);
   const msg = mail.find((m) => m.id === openId);
 
@@ -52,9 +57,12 @@ export function MailApp(_props: AppProps) {
           <button type="button" role="tab" aria-selected={folder === 'traffic'} className={folder === 'traffic' ? 'on' : ''} onClick={() => setFolder('traffic')}>
             COPIED
           </button>
+          <button type="button" role="tab" aria-selected={folder === 'sent'} className={folder === 'sent' ? 'on' : ''} onClick={() => setFolder('sent')}>
+            SENT
+          </button>
         </div>
         <ul className="mail-list" role="listbox" aria-label="Messages">
-          {rows.length === 0 ? <li className="mail-none">{folder === 'inbox' ? 'Nothing addressed to you yet.' : 'No traffic copied to you yet.'}</li> : null}
+          {rows.length === 0 ? <li className="mail-none">{folder === 'inbox' ? 'Nothing addressed to you yet.' : folder === 'sent' ? 'You have not replied to anything.' : 'No traffic copied to you yet.'}</li> : null}
           {rows.map((m) => {
             const isUnread = !read.includes(m.id);
             return (
@@ -69,7 +77,7 @@ export function MailApp(_props: AppProps) {
                   <span className="mail-dot" aria-label={isUnread ? 'unread' : undefined}>
                     {isUnread ? '▪' : ''}
                   </span>
-                  <span className="mail-from">{sender(m)}</span>
+                  <span className="mail-from">{m.kind === 'sent' ? `to ${m.to}` : sender(m)}</span>
                   <span className="mail-when">{short(m.stamp)}</span>
                   <span className="mail-subj">{m.subject}</span>
                 </button>
@@ -105,15 +113,89 @@ export function MailApp(_props: AppProps) {
               </div>
             </dl>
             <div className="mail-body selectable">{msg.body}</div>
-            {!msg.direct ? <div className="mail-note">Copied to {operator} by distribution list.</div> : null}
+            {!msg.direct && msg.kind !== 'sent' ? <div className="mail-note">Copied to {operator} by distribution list.</div> : null}
+            {msg.kind !== 'sent' ? <Reply key={msg.id} msg={msg} replied={flags.includes(`replied:${msg.id}`)} clearance={clearance} /> : null}
           </article>
         ) : (
           <div className="mail-empty">
             <div className="label">maild / T-11</div>
-            <p>Select a message. Staff traffic is copied to this terminal by distribution list; you are not expected to reply.</p>
+            <p>Select a message. Staff traffic is copied to this terminal by distribution list; you are not expected to reply, though you may.</p>
           </div>
         )}
       </section>
     </div>
+  );
+}
+
+/** The reply composer under a message. WARDEN's channel only opens at OBSIDIAN. */
+function Reply({ msg, replied, clearance }: { msg: Mail; replied: boolean; clearance: number }) {
+  const { engine } = useSystem();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [result, setResult] = useState<string | null>(null);
+  const warden = msg.kind === 'warden';
+
+  const send = () => {
+    const body = text.trim();
+    if (!body) return;
+    engine.dispatch({ type: 'mail/reply', id: msg.id, text: body });
+    if (warden && clearance < 4) {
+      setResult('Undeliverable: the sender has no route.');
+      return;
+    }
+    setResult(warden ? 'Delivered to UNREG-0 via the T-11 channel key.' : 'Filed. No response expected.');
+    setOpen(false);
+    setText('');
+  };
+
+  if (!open) {
+    return (
+      <div className="mail-actions">
+        <button type="button" className="ui-btn" onClick={() => { setOpen(true); setResult(null); }}>
+          Reply
+        </button>
+        {result ? <span className={`mail-note${warden ? ' warn' : ''}`}>{result}</span> : replied ? <span className="mail-note">You replied to this message.</span> : null}
+      </div>
+    );
+  }
+  return (
+    <form
+      className="mail-compose"
+      onSubmit={(e) => {
+        e.preventDefault();
+        send();
+      }}
+    >
+      <div className="mail-compose-head">
+        <span className="label">To</span> {warden ? 'UNREG-0' : msg.from}
+        <span className="label"> Re</span> {msg.subject}
+      </div>
+      <textarea
+        className="ui-input selectable"
+        aria-label="Reply"
+        rows={5}
+        maxLength={600}
+        autoFocus
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            send();
+          }
+          if (e.key === 'Escape') setOpen(false);
+        }}
+      />
+      <div className="mail-actions">
+        <button type="submit" className="ui-btn" disabled={!text.trim()}>
+          Send
+        </button>
+        <button type="button" className="ui-btn" onClick={() => setOpen(false)}>
+          Discard
+        </button>
+        <span className="mail-note">{text.length}/600 · ctrl+enter sends</span>
+        {result ? <span className="mail-note warn">{result}</span> : null}
+      </div>
+    </form>
   );
 }

@@ -1,0 +1,188 @@
+.sig {
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  height: 100%;
+  background: var(--bg-0);
+  min-height: 0;
+}
+.sig-index {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--line);
+  min-height: 0;
+}
+.sig-h {
+  padding: 6px 8px;
+  font-size: var(--fs-meta);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  border-bottom: 1px solid var(--line);
+}
+.sig-index ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+.sig-row {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  align-items: start;
+  border-bottom: 1px solid var(--bg-3);
+}
+.sig-row input {
+  margin: 7px 0 0 6px;
+  accent-color: var(--ink-hi);
+}
+.sig-row button {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  text-align: left;
+  padding: 4px 8px 5px 4px;
+  width: 100%;
+}
+.sig-row button:hover {
+  background: var(--bg-2);
+}
+.sig-row.sel button {
+  background: var(--bg-3);
+  color: var(--ink-hi);
+}
+.sig-row.live .sig-reg {
+  color: var(--ink-hi);
+}
+.sig-reg {
+  font-variant-numeric: tabular-nums;
+}
+.sig-st {
+  text-align: right;
+  color: var(--ink-dim);
+  font-size: var(--fs-meta);
+}
+.sig-reg,
+.sig-when {
+  white-space: nowrap;
+}
+.sig-when,
+.sig-note {
+  font-size: var(--fs-meta);
+  color: var(--ink-dim);
+}
+.sig-note {
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-left: 8px;
+}
+.sig-foot {
+  padding: 6px 8px;
+  font-size: var(--fs-meta);
+  color: var(--ink-faint);
+  border-top: 1px solid var(--line);
+}
+.sig-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.sig-an {
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.sig-an-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 8px;
+  gap: 12px;
+}
+.sig-title {
+  font-size: var(--fs-title);
+  color: var(--ink-hi);
+}
+.sig-meta {
+  font-size: var(--fs-meta);
+  color: var(--ink-dim);
+}
+.sig-scope,
+.sig-fall {
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.sig-scope canvas,
+.sig-fall canvas,
+.sig-map canvas {
+  display: block;
+}
+.sig-pair {
+  display: grid;
+  grid-template-columns: 1fr 260px;
+  gap: 10px;
+  margin-top: 8px;
+}
+.sig-read {
+  margin: 0;
+  font-size: var(--fs-meta);
+}
+.sig-read div {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--bg-3);
+}
+.sig-read dt {
+  color: var(--ink-dim);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+}
+.sig-read dd {
+  margin: 2px 0 0;
+  color: var(--ink);
+  font-size: var(--fs-body);
+}
+.sig-read dd.hot,
+.sig-fixnote.hot {
+  color: var(--ink-hi);
+}
+.sig-df {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 160px;
+  padding: 8px 12px 10px;
+}
+.sig-df-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.sig-df-n {
+  color: var(--ink-dim);
+  font-size: var(--fs-meta);
+}
+.sig-fix {
+  font-size: var(--fs-meta);
+  color: var(--ink-hi);
+  font-variant-numeric: tabular-nums;
+}
+.sig-fixnote {
+  font-size: var(--fs-meta);
+  color: var(--ink-dim);
+  margin-bottom: 6px;
+}
+.sig-map {
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--line);
+}
+.sig-empty {
+  padding: 20px;
+  color: var(--ink-dim);
+}
+.sig-fall {
+  align-self: start;
+}

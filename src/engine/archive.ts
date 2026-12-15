@@ -1,5 +1,7 @@
 import { DOCUMENTS } from '../content/documents';
 import type { ArchiveDocument } from '../content/types';
+import { puzzleById } from '../content/puzzles';
+import { vigenere } from './puzzles';
 import type { ClearanceLevel, Incident, Intercept } from './types';
 
 /**
@@ -26,6 +28,8 @@ const BY_ID = new Map(DOCUMENTS.map((d) => [d.id, d]));
 export interface ArchiveScope {
   readonly world?: { readonly incidents: readonly Incident[]; readonly intercepts: readonly Intercept[] };
   readonly flags?: readonly string[];
+  /** The operator reading: some files are about them. */
+  readonly self?: { readonly operator: string; readonly firstContact: number };
 }
 
 const isoDate = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -68,16 +72,84 @@ export function interceptDocument(ic: Intercept): ArchiveDocument {
   };
 }
 
-const live = new WeakMap<readonly Incident[], { intercepts: readonly Intercept[]; docs: readonly ArchiveDocument[]; byId: Map<string, ArchiveDocument> }>();
+const stampZ = (ms: number) => `${new Date(ms).toISOString().slice(0, 19).replace('T', ' ')} Z`;
+
+/** The case number of the operator's own file: their cohort, in 1983. */
+export function selfCase(operator: string): string {
+  const cohort = /^OQC-[A-Z]{2}-(\d{3})-\d{2}$/.exec(operator)?.[1] ?? '000';
+  return `PER-1983-0${cohort}`;
+}
+
+export function selfDocuments(operator: string, firstContact: number, flags: readonly string[]): ArchiveDocument[] {
+  const sent = flags.find((f) => f.startsWith('lacuna:msg:'))?.slice(11);
+  const at = flags.find((f) => f.startsWith('lacuna:at:'));
+  const sentAt = at ? Number(at.slice(10)) : null;
+  return [
+    {
+      id: 'LED-2026-0001',
+      title: 'Convergence: the computed instant',
+      type: 'register',
+      dept: 'LEDGER',
+      clearance: 4,
+      date: '2026-01-02',
+      caveat: 'ORCON',
+      refs: ['LED-2025-0912', 'DIR-2026-0009'],
+      body: `The interval series, recomputed from the raw register by three independent methods, converges on one instant:
+
+> ${stampZ(firstContact)}
+
+Uncertainty: under one second. The instant has been lodged with the Directorate and, at the Director's request, with the enrolment system for terminal T-11.
+
+LEDGER notes that the enrolment system accepted it as a first-connection time, as though it were expecting one.`,
+    },
+    {
+      id: selfCase(operator),
+      title: `Personnel dossier: ${operator}`,
+      type: 'dossier',
+      dept: 'DIRECTORATE',
+      clearance: 5,
+      date: '1983-10-14',
+      caveat: 'UMBRA',
+      refs: ['DIR-1983-0000', 'PER-1983-0011', 'LED-2026-0001'],
+      body: `Operator number ${operator}, reserved 14 October 1983 at 02:51:06, by the installation script delivered with ORRERY-1. The check digits were valid before the numbering scheme existed.
+
+Terminal: T-11. Clearance on enrolment: CINDER. First connection: ${stampZ(firstContact)}, which is the convergence instant computed by LEDGER to within a second.
+
+Correspondence: the account warden has written to this operator since the first session. Its letters are dated 11.04 seconds after they are delivered. It signs with this operator's number.
+
+Assessment: read everything, in order. Was not told.${
+        sent
+          ? `
+
+${stampZ(sentAt ?? firstContact)}: precursor sent from T-11 through LACUNA. Text: "${sent}". Register PRC-1986-0007 matched. The oldest lacuna is closed.`
+          : ''
+      }`,
+    },
+  ];
+}
+
+const live = new WeakMap<readonly Incident[], { intercepts: readonly Intercept[]; selfKey: string; docs: readonly ArchiveDocument[]; byId: Map<string, ArchiveDocument> }>();
+
+const NO_INCIDENTS: readonly Incident[] = [];
+const NO_INTERCEPTS: readonly Intercept[] = [];
 
 function liveOf(scope: ArchiveScope | undefined): { docs: readonly ArchiveDocument[]; byId: Map<string, ArchiveDocument> } | null {
   const w = scope?.world;
-  if (!w || (w.incidents.length === 0 && w.intercepts.length === 0)) return null;
-  const hit = live.get(w.incidents);
-  if (hit && hit.intercepts === w.intercepts) return hit;
-  const docs = [...DOCUMENTS, ...w.incidents.map(incidentDocument), ...w.intercepts.map(interceptDocument)];
-  const entry = { intercepts: w.intercepts, docs, byId: new Map(docs.map((d) => [d.id, d])) };
-  live.set(w.incidents, entry);
+  const self = scope?.self;
+  if (!self && (!w || (w.incidents.length === 0 && w.intercepts.length === 0))) return null;
+  const incidents = w?.incidents ?? NO_INCIDENTS;
+  const intercepts = w?.intercepts ?? NO_INTERCEPTS;
+  const selfKey = self ? `${self.operator}|${self.firstContact}|${scope?.flags?.find((f) => f.startsWith('lacuna:msg:')) ?? ''}` : '';
+  const hit = live.get(incidents);
+  if (hit && hit.intercepts === intercepts && hit.selfKey === selfKey) return hit;
+  const docs = [
+    ...DOCUMENTS,
+    ...(self ? selfDocuments(self.operator, self.firstContact, scope?.flags ?? []) : []),
+    ...incidents.map(incidentDocument),
+    ...intercepts.map(interceptDocument),
+  ];
+  const entry = { intercepts, selfKey, docs, byId: new Map(docs.map((d) => [d.id, d])) };
+  live.set(incidents, entry);
   return entry;
 }
 
@@ -117,8 +189,21 @@ export function parseLine(line: string, clearance: ClearanceLevel): Segment[] {
 }
 
 /** Body as paragraphs. Returns null when the reader may not open the document at all. */
-export function renderBody(doc: ArchiveDocument, clearance: ClearanceLevel): Paragraph[] | null {
+/** True while a document's body is still enciphered for this reader. */
+export function enciphered(doc: ArchiveDocument, flags: readonly string[] = []): boolean {
+  return doc.cipher !== undefined && !flags.includes(`solved:${doc.cipher}`);
+}
+
+export function renderBody(doc: ArchiveDocument, clearance: ClearanceLevel, flags?: readonly string[]): Paragraph[] | null {
   if (doc.clearance > clearance) return null;
+  if (enciphered(doc, flags ?? [])) {
+    const p = puzzleById(doc.cipher ?? '');
+    const cipher = p && p.kind === 'vigenere' ? vigenere(p.plain, p.key) : '';
+    return [
+      { quote: false, segments: [{ kind: 'text', text: `Enciphered on file by ${doc.dept}. Open it in the workbench: decrypt ${doc.id}` }] },
+      { quote: true, segments: [{ kind: 'text', text: cipher }] },
+    ];
+  }
   const paras: Paragraph[] = [];
   for (const block of doc.body.split(/\n\s*\n/)) {
     const lines = block.split('\n');
@@ -159,7 +244,7 @@ export function search(query: string, clearance: ClearanceLevel, scope?: Archive
     const level = readLevel(doc, clearance, scope?.flags);
     const readable = doc.clearance <= level;
     const header = `${doc.id} ${doc.title} ${doc.dept} ${doc.type} ${doc.date}`.toLowerCase();
-    const body = readable ? plainText(renderBody(doc, level) ?? []).join(' ') : '';
+    const body = readable ? plainText(renderBody(doc, level, scope?.flags ?? []) ?? []).join(' ') : '';
     const bodyLower = body.toLowerCase();
     let score = 0;
     let first = -1;

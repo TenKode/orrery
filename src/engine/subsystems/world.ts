@@ -108,7 +108,7 @@ export const STORY_MAIL: readonly StoryMail[] = [
     body: (op) =>
       `${op},\n\nYou are assigned terminal T-11, sublevel B4. Your predecessor's material has been removed, as is usual. If you find anything that was missed, read it and report it; do not delete it.\n\nThe Operations Center shows what the departments are doing. You are not expected to act on it. You are expected to know it.\n\nP. Laszlo\nSecretariat`,
   },
-  ...WARDEN_MAIL.map((m, i) => ({ key: `warden${i}`, from: 'warden', subject: m.subject, kind: 'warden' as const, body: () => m.body, ahead: 11_040 })),
+  ...WARDEN_MAIL.map((m, i) => ({ key: `warden${i}`, from: 'warden', subject: m.subject, kind: 'warden' as const, body: (op: string) => m.body.replaceAll('{operator}', op), ahead: 11_040 })),
   {
     key: 'mail-self',
     from: 'self',

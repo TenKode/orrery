@@ -120,3 +120,29 @@
 - Field teams repeated the same line back to back; the ops board wrapped on phones.
 
 **Next: Phase 5**, puzzles and the deeper story: the Decryption workbench, more documents, criteria for C3 to C5, LACUNA, and Signal Analysis.
+
+## Phase 5: Puzzles and the deeper story (2026-12-15)
+
+**What changed**
+
+- Clearance to UMBRA: C3 GRAPHITE, C4 OBSIDIAN and C5 UMBRA now have criteria, each pointing at something in the world: a substitution cipher from Station HL, a session on a listening station, a trace, the previous operator's file, FOUNDRY's transmit log, the 1990 intercept, a contained breach, both accounts of TALLOW, the keyed carrier, the core dump in /tmp, and an answer to WARDEN. Each hint taken adds 10 s to the next review.
+- Archive: 60 static cases from 1983 to 2026 across all five clearances, plus the operator's own file (LED-2026-0001 at C4, a dossier at C5) built from their enrolment.
+- Decryption workbench (C2, `cryptd`): five tools on one bench, every one checked by the engine: frequency bars and a letter mapper for substitution, a running key for Vigenere, three rotor drums, an oscilloscope with filter and threshold for the carrier, and a hex table with per-block checksums for the core dump. Sealed material says so. From the terminal alone, `decrypt <file> <answer>` and `decrypt <file> --hint` do the same, so the handheld link can finish the story.
+- Signal Analysis (C3, `sigan`): eight archived precursor captures plus live ones from the packet stream. Each has a waveform with the 11.04 s lead marked and a spectrogram of its drift. Direction finding plots the stations' bearings as great circles; the least-squares fix lands on ORRERY-1, 14 km from rack 11. At OBSIDIAN the drift match names the T-11 line driver; one capture, PRC-1997-0012, matches nothing.
+- Log Archive (`logview`): six archived logs from 1983 to the present, mostly routine noise, with damaged and impossible timestamps marked rather than fixed. The 1983 clock log records the operator's own login. Also readable under /var/log/archive.
+- Messages: replies. Staff replies are filed in a SENT folder. WARDEN's channel only opens at OBSIDIAN, and its last letter answers yours. `mail reply <message> <text>` and `mail -s` in the terminal.
+- Secrets: `tallow` (C4) prints FOUNDRY's suspended harness and its note about the line driver. `lacuna` (C5) hands the whole screen to LACUNA: the master clock, the Second Clock 11.04 s ahead, and one line. What the operator types is what Station KV heard in 1986. The Second Clock falls back into step, the oldest lacuna closes, and one register stays open. It can be sent once.
+
+**Tests**
+
+- 147 unit tests (27 new): all five cipher kinds and their checks, the content graph (unique ids, references resolve, redaction marks valid), bearings, triangulation and drift matching, and one test that plays a GRAPHITE operator through to UMBRA and LACUNA using only terminal commands and the passage of time.
+- 26 browser tests (6 new): decrypting the Reyes dossier in the workbench, sealed material staying sealed, a staff reply landing in SENT, LACUNA sending once and letting the operator out, the direction-finding fix landing on T-11, and the log archive marking bad stamps.
+
+**Found and fixed during review**
+
+- The workbench index squeezed puzzle titles beside their kind labels; rows now stack.
+- Capture registers wrapped in Signal Analysis; routine log lines repeated their daemon's name in two columns.
+- Notices could appear over LACUNA, and LACUNA had no way out on a phone; it now sits above the desktop and has a return button.
+- A secret command above the operator's clearance used to say "permission denied", which told them it existed. It now says "command not found".
+
+**Next: Phase 6**, sound, settings, accessibility and performance, then Cloudflare Pages.

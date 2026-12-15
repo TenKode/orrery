@@ -5,6 +5,7 @@ import { Boot } from './boot/Boot';
 import type { BootKind } from './boot/script';
 import { Crt } from './crt/Crt';
 import { Desktop } from './desktop/Desktop';
+import { Lacuna } from './lacuna/Lacuna';
 import { watchFullscreen } from './fullscreen';
 import type { OsServices } from './system';
 import { OsProvider, useNvram, useSystem } from './system';
@@ -38,6 +39,7 @@ export function Shell() {
   const firstLink = outcome.kind === 'fresh' || outcome.kind === 'recovered';
   const skipBoot = new URLSearchParams(window.location.search).has('noboot');
   const [boot, setBoot] = useState<BootKind | null>(skipBoot ? null : firstLink ? 'full' : 'short');
+  const [lacuna, setLacuna] = useState(false);
 
   useEffect(() => watchFullscreen(), []);
   useEffect(() => {
@@ -63,11 +65,13 @@ export function Shell() {
         nvram.purge();
         window.location.reload();
       },
+      lacuna: () => setLacuna(true),
     }),
     [nvram],
   );
 
   const onBootDone = useCallback(() => setBoot(null), []);
+  const onLacunaClose = useCallback(() => setLacuna(false), []);
 
   return (
     <OsProvider value={services}>
@@ -78,6 +82,7 @@ export function Shell() {
           {narrow ? <MobileShell /> : <Desktop apps={APPS} firstRun={FIRST_RUN} />}
         </div>
       )}
+      {lacuna && !boot ? <Lacuna onClose={onLacunaClose} /> : null}
       <Crt mode={crt} fullscreen={fullscreen} reducedMotion={reduced} />
     </OsProvider>
   );

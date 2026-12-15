@@ -12,7 +12,9 @@ export type Effect =
   | { readonly type: 'clear' }
   | { readonly type: 'open'; readonly appId: string; readonly arg?: string }
   | { readonly type: 'reboot' }
-  | { readonly type: 'purge' };
+  | { readonly type: 'purge' }
+  /** Hands the screen to LACUNA, the chrome-less channel behind the T-11 account table. */
+  | { readonly type: 'lacuna' };
 
 export interface AppRef {
   readonly id: string;

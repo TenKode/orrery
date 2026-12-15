@@ -14,6 +14,8 @@ export interface OsServices {
   openApp(id: string, arg?: string): void;
   reboot(): void;
   purge(): void;
+  /** Hands the whole screen to LACUNA until the operator leaves it. */
+  lacuna(): void;
 }
 
 const OsContext = createContext<OsServices | null>(null);

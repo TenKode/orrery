@@ -26,6 +26,8 @@ export interface ArchiveDocument {
   readonly caveat: string;
   readonly refs: readonly string[];
   readonly body: string;
+  /** Enciphered on file: the body shows only once this workbench puzzle is solved. */
+  readonly cipher?: string;
 }
 
 export interface FsContext {

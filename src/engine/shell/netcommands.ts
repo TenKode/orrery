@@ -239,6 +239,7 @@ export const NET_COMMANDS: readonly Command[] = [
       const s = env.state;
       const node = target('trace', args[0], env, io);
       if (!node) return;
+      io.intent({ type: 'flag', flag: 'cmd:trace' });
       const st = status(s, node.index);
       io.out(`trace to ${node.id} (${node.name}), 30 hops max`, 'dim');
       if (st === 'down' || st === 'maint') {

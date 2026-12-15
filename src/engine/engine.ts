@@ -7,6 +7,7 @@ import { emptyNet, tickNetwork } from './subsystems/network';
 import { aliveNames, initialProcs, killProcess, tickProcesses } from './subsystems/processes';
 import { enterOverride, startEvent, tickWorld } from './subsystems/events';
 import { emptyWorld, notify } from './subsystems/world';
+import { HINT_REVIEW_TICKS, hintCount, reply, sendPrecursor, solvePuzzle, takeHint, tickReplies } from './subsystems/story';
 import { TOPOLOGY } from './network/topology';
 import { REVIEW_TICKS } from '../content/clearance';
 import { standing } from './clearance';
@@ -80,6 +81,7 @@ export class Engine {
       tickKernelLog(d, rng);
       tickReview(d);
       tickWorld(d, rng);
+      tickReplies(d);
     }
     d.rng = rng.state;
     this.commit(d);
@@ -99,7 +101,7 @@ export class Engine {
         if (d.review) return;
         const st = standing(d.clearance, d.flags);
         if (!st.next || !st.unmet || st.unmet.length > 0) return;
-        d.review = { level: st.next, due: d.tick + REVIEW_TICKS };
+        d.review = { level: st.next, due: d.tick + REVIEW_TICKS + HINT_REVIEW_TICKS * hintCount(d.flags) };
         appendLog(d, 'axiomd', `clearance review opened: ${d.operator} for C${st.next} ${CLEARANCE_NAMES[st.next]}`);
         break;
       }
@@ -140,6 +142,19 @@ export class Engine {
         if (intent.id.startsWith('m:')) addFlag(d, `read:mail:${intent.id.slice(2)}`);
         break;
       }
+      case 'puzzle/solve':
+        // A rejected candidate is logged too, so the state changes either way.
+        solvePuzzle(d, intent.id, intent.attempt);
+        break;
+      case 'puzzle/hint':
+        if (takeHint(d, intent.id) === 0) return;
+        break;
+      case 'mail/reply':
+        if (reply(d, intent.id, intent.text) === 'refused' && !d.world.mail.some((m) => m.id === intent.id)) return;
+        break;
+      case 'lacuna/send':
+        if (!sendPrecursor(d, intent.text)) return;
+        break;
       case 'event/force': {
         const rng = new Rng(d.rng);
         const ok = startEvent(d, rng, intent.kind);

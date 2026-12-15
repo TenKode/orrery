@@ -301,6 +301,7 @@ function tickEvent(d: Draft, e: ActiveEvent, rng: Rng): ActiveEvent | null {
         reap(d, e.pid);
         const how = isolated ? `${nodeId(e.node)} isolated by ${d.operator}` : `1nk0 terminated by ${d.operator}`;
         appendLog(d, 'axiomd', `breach contained: ${how}`, 'warn');
+        addFlag(d, 'contained:breach');
         notify(d, 'info', `breach contained: ${how}`);
         fileIncident(d, note(e, d, how), `Contained by operator ${d.operator}. Origin not established.`, 2);
         return null;
@@ -409,7 +410,11 @@ function intercept(d: Draft, rng: Rng, e: ActiveEvent): Intercept {
   const encoding: Encoding = first ? 'plain' : rng.pick(encs);
   // The override fragment is heard only by someone who could use it.
   const pool = INTERCEPT_TEXTS.filter((t) => d.clearance >= 3 || !t.includes('{code}'));
-  const plain = (first ? (INTERCEPT_TEXTS[0] ?? '') : rng.pick(pool)).replaceAll('{code}', overrideCode(d.seed)).replaceAll('{station}', nodeId(e.node));
+  // The first carrier a GRAPHITE operator hears carries the override fragment.
+  const auth = d.clearance >= 3 && !d.flags.includes('story:authcode');
+  if (auth) addFlag(d, 'story:authcode');
+  const text = auth ? INTERCEPT_TEXTS.find((t) => t.includes('{code}')) : undefined;
+  const plain = (text ?? (first ? (INTERCEPT_TEXTS[0] ?? '') : rng.pick(pool))).replaceAll('{code}', overrideCode(d.seed)).replaceAll('{station}', nodeId(e.node));
   const ic: Intercept = { id: caseNumber('INT', d.seed, w.intSeq, d.time), time: d.time, station: nodeId(e.node), freq: e.subject ?? '4.100', encoding, text: encode(plain, encoding) };
   w.intercepts.push(ic);
   return ic;
@@ -430,6 +435,9 @@ function tickStory(d: Draft, rng: Rng): void {
   if (w0 !== undefined && !flags.includes('story:intruder') && d.time >= w0 + INTRUDER_DELAY_MS && canStart(d, 'intruder')) startEvent(d, rng, 'intruder');
   // WARDEN writes rarely: each later letter waits for the last to be read, and for time to pass.
   if (w0 !== undefined && storyTime(flags, 'warden1') === undefined && flags.includes('read:mail:warden0') && d.time >= w0 + WARDEN_GAP_MS && d.tick >= 240) sendStory(d, 'warden1');
+  // GRAPHITE beats: a carrier with the override fragment, then a breach to contain.
+  if (d.clearance >= 3 && !flags.includes('story:authcode') && d.tick >= 720 && d.tick % 120 === 0 && canStart(d, 'transmission')) startEvent(d, rng, 'transmission');
+  if (d.clearance >= 3 && !flags.includes('contained:breach') && d.tick >= 960 && d.tick % 240 === 0 && canStart(d, 'breach')) startEvent(d, rng, 'breach');
   const w2 = storyTime(flags, 'warden2');
   if (w2 !== undefined && storyTime(flags, 'warden3') === undefined && flags.includes('read:mail:warden2') && d.time >= w2 + WARDEN_GAP_MS && d.net.prcCount >= 3) sendStory(d, 'warden3');
 }

@@ -1,0 +1,143 @@
+.lacuna {
+  position: fixed;
+  inset: 0;
+  z-index: 2147481000;
+  background: #000;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 36px;
+  padding: 24px;
+  animation: lacuna-in 900ms steps(6) both;
+}
+.lacuna-mark {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  font-size: var(--fs-meta);
+  letter-spacing: 0.4em;
+  color: var(--ink-faint);
+}
+.lacuna-clocks {
+  display: flex;
+  gap: 64px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.lacuna-clock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 16ch;
+}
+.lacuna-label {
+  display: block;
+  font-size: var(--fs-meta);
+  letter-spacing: var(--track-label);
+  color: var(--ink-dim);
+}
+.lacuna-time {
+  font-size: 34px;
+  color: var(--ink-hi);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+.lacuna-clock.second .lacuna-time {
+  color: var(--ink);
+}
+.lacuna-clock.agree .lacuna-time {
+  color: var(--ink-hi);
+}
+.lacuna-lead {
+  font-size: var(--fs-meta);
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+.lacuna-compose,
+.lacuna-end {
+  max-width: 64ch;
+  width: 100%;
+  line-height: 1.7;
+}
+.lacuna-compose p,
+.lacuna-end p {
+  margin: 0 0 14px;
+}
+.lacuna-line {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border-bottom: 1px solid var(--line-hi);
+  padding: 6px 0;
+  color: var(--ink-hi);
+}
+.lacuna-line input {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--ink-hi);
+  font: inherit;
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  caret-color: var(--ink-hi);
+}
+.lacuna-hint {
+  font-size: var(--fs-meta);
+  color: var(--ink-faint);
+}
+.lacuna-status {
+  color: var(--ink-dim);
+  letter-spacing: var(--track-label);
+  animation: lacuna-blink 1.1s steps(2) infinite;
+}
+.lacuna-heard {
+  color: var(--ink-hi);
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  border-left: 1px solid var(--line-hi);
+  padding-left: 12px;
+  word-break: break-word;
+}
+.lacuna-open {
+  color: var(--ink-dim);
+}
+@keyframes lacuna-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes lacuna-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (max-width: 899px) {
+  .lacuna {
+    gap: 22px;
+    justify-content: flex-start;
+    padding-top: 56px;
+  }
+  .lacuna-clocks {
+    gap: 18px;
+  }
+  .lacuna-time {
+    font-size: 24px;
+  }
+}
+.lacuna-back {
+  color: var(--ink-dim);
+  border-bottom: 1px solid var(--line-mid);
+  padding: 0;
+  font-size: var(--fs-meta);
+}
+.lacuna-back:hover,
+.lacuna-back:focus-visible {
+  color: var(--ink-hi);
+  border-color: var(--ink-hi);
+}

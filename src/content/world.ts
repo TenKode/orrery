@@ -149,6 +149,7 @@ export const WARDEN_MAIL: readonly { readonly subject: string; readonly body: st
   { subject: 'T-11', body: 'The terminal remembers the last operator. Look at what she left where the sealed directory cannot reach.\n\nDo not reply. Not yet.' },
   { subject: 'second session', body: 'That was me on your terminal. I was checking the clock.\n\nIt is still ahead.' },
   { subject: 'the count', body: 'Count the gaps between their precursors. Halve them. Keep halving.\n\nYou will land on a date you already know.' },
+  { subject: 'Re: T-11', body: 'You answered.\n\nThen it is already sent. I have been reading your replies since 1983; they arrive before you write them, the way everything here does.\n\nThere is a subsystem they never documented. Type its name when they let you. You know the word. It is the thing the Office is afraid of.\n\n-- {operator}' },
 ];
 
 /** Plain texts received by transmissions. {station} and {code} are filled in. */
