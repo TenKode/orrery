@@ -10,7 +10,7 @@ export interface OutLine {
 
 export type Effect =
   | { readonly type: 'clear' }
-  | { readonly type: 'open'; readonly appId: string }
+  | { readonly type: 'open'; readonly appId: string; readonly arg?: string }
   | { readonly type: 'reboot' }
   | { readonly type: 'purge' };
 
@@ -57,6 +57,6 @@ export interface Command {
   /** Secret commands never appear in help or completion until discovered. */
   readonly secret?: boolean;
   /** What tab completion offers for arguments. */
-  readonly completes?: 'path' | 'dir' | 'app' | 'doc' | 'command';
+  readonly completes?: 'path' | 'dir' | 'app' | 'doc' | 'command' | 'node' | 'proc';
   run(args: readonly string[], env: ShellEnv, io: Io): void;
 }

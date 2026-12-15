@@ -177,3 +177,71 @@ describe('progression', () => {
     expect(e.getState().review).toBeNull();
   });
 });
+
+describe('network commands', () => {
+  const ash = () => terminal(new Engine({ ...init, clearance: 2 }));
+
+  it('ps shows the process table, including a process nobody owns', () => {
+    const t = terminal();
+    const out = t.text('ps');
+    expect(out).toMatch(/^\s+1 root/m);
+    expect(out).toMatch(/1104 \?\s.*wardend/);
+    expect(t.text('ps -s cpu').split('\n')[1]).not.toMatch(/^\s+1 root/);
+  });
+
+  it('kill is refused below ASH and logged, and works at ASH', () => {
+    const t = terminal();
+    expect(t.text('kill ledgerd')).toContain('permission denied (requires C2 ASH)');
+    expect(t.engine.getState().procs.list.some((p) => p.name === 'ledgerd')).toBe(true);
+    const a = ash();
+    expect(a.text('kill ledgerd')).toContain('sent SIGTERM');
+    expect(a.engine.getState().procs.list.some((p) => p.name === 'ledgerd')).toBe(false);
+    expect(a.text('ps')).toContain('restart pending for ledgerd');
+    expect(a.text('kill wardend')).toContain('no owner');
+    expect(a.text('kill 1')).toContain('operation not permitted');
+  });
+
+  it('connect and trace follow the routes traffic uses', () => {
+    const a = ash();
+    const c = a.text('connect KV');
+    expect(c).toContain('Connected (round trip');
+    expect(c).toContain('Station KV');
+    expect(a.engine.getState().flags).toContain('connect:SIGHT-KV');
+    const tr = a.text('trace SIGHT-TR');
+    expect(tr).toMatch(/UPL-AS\s/);
+    expect(tr).toMatch(/SIGHT-TR\s+\d+ ms\s+sat/);
+    expect(tr).toMatch(/hops, \d+ ms one way/);
+    expect(a.text('connect NOWHERE')).toContain('unknown host');
+    expect(terminal().text('connect KV')).toContain('permission denied');
+  });
+
+  it('isolate asks for confirmation, then cuts the node off', () => {
+    const a = ash();
+    expect(a.text('isolate HL')).toContain('--confirm');
+    expect(a.engine.getState().flags).not.toContain('isolated:SIGHT-HL');
+    a.text('isolate HL --confirm');
+    a.engine.step(2);
+    expect(a.text('trace HL')).toContain('host isolated');
+    expect(a.text('connect HL')).toContain('no route to host');
+    expect(a.text('netstat -n')).toMatch(/SIGHT-HL\s+station\s+SIGHT\s+down/);
+  });
+
+  it('without netd the node table is unavailable', () => {
+    const a = ash();
+    a.text('kill netd');
+    expect(a.text('trace KV')).toContain('netd not running');
+  });
+
+  it('netstat reports the same totals as the engine', () => {
+    const t = terminal();
+    t.engine.step(10);
+    const total = t.engine.getState().net.totalMbps.toFixed(1);
+    expect(t.text('netstat')).toContain(`delivered  ${total} Mbit/s`);
+  });
+
+  it('completes node ids and process names', () => {
+    const a = ash();
+    expect(a.complete('connect SIGHT-K').input).toBe('connect SIGHT-KV ');
+    expect(a.complete('kill sightr').input).toBe('kill sightrecv ');
+  });
+});

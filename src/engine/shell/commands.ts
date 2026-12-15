@@ -5,6 +5,7 @@ import { fnv1a } from '../rng';
 import type { ClearanceLevel } from '../types';
 import { CLEARANCE_NAMES, CORE_COUNT, MEM_TOTAL_MIB, TICK_MS } from '../types';
 import { normalize, tilde } from '../vfs';
+import { NET_COMMANDS } from './netcommands';
 import { splitFlags } from './parser';
 import type { Command, Io, ShellEnv } from './types';
 
@@ -123,7 +124,7 @@ function listing(env: ShellEnv, io: Io, args: readonly string[], cmd: string): v
   if (sealed > 0) io.out(`${sealed} sealed above your clearance`, 'dim');
 }
 
-export const COMMANDS: readonly Command[] = [
+const BASE_COMMANDS: readonly Command[] = [
   {
     name: 'help',
     usage: 'help [command]',
@@ -173,6 +174,9 @@ export const COMMANDS: readonly Command[] = [
       io.out(
         `  review      ${s.review ? `${lvl(s.review.level)} in progress, ${Math.max(0, Math.ceil(((s.review.due - s.tick) * TICK_MS) / 1000))} s` : 'none pending'}`,
       );
+      const dark = s.net.nodeStatus.filter((x) => x === 'down' || x === 'unreachable').length;
+      io.out(`  network     ${s.net.totalMbps.toFixed(1).padStart(6)}    Mbit/s, ${s.net.nodeStatus.length} nodes, ${dark} dark${s.net.maint ? ', 1 in maintenance' : ''}`, dark > 0 ? 'warn' : 'normal');
+      io.out(`  processes   ${String(s.procs.list.length).padStart(6)}    ${s.procs.respawn.length ? `${s.procs.respawn.length} awaiting watchdog restart` : 'all services running'}`, s.procs.respawn.length ? 'warn' : 'normal');
       io.out(`  incidents   0 open at your clearance`);
     },
   },
@@ -432,8 +436,9 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     name: 'open',
-    usage: 'open <program>',
+    usage: 'open <program> [subject]',
     summary: 'launch a program',
+    detail: 'A subject is passed to the program: open archive INC-1983-0001, open netmap SIGHT-KV.',
     completes: 'app',
     run(args, env, io) {
       const q = (args[0] ?? '').toLowerCase();
@@ -445,26 +450,9 @@ export const COMMANDS: readonly Command[] = [
       const app = env.apps.find((a) => a.id === q || a.exec === q || a.title.toLowerCase() === q);
       if (!app) return io.err(`open: ${q}: no such program`);
       if (app.minClearance > env.state.clearance) return denied(io, 'open', app.exec, app.minClearance, `app:${app.id}`);
-      io.effect({ type: 'open', appId: app.id });
+      const subject = args[1];
+      io.effect(subject ? { type: 'open', appId: app.id, arg: subject.toUpperCase() } : { type: 'open', appId: app.id });
       io.out(`${app.exec}: started`, 'dim');
-    },
-  },
-  {
-    name: 'connect',
-    usage: 'connect <node>',
-    summary: 'open a session on a network node',
-    minClearance: 2,
-    run(_args, _env, io) {
-      io.err('connect: netd: node table not loaded (relay maintenance)');
-    },
-  },
-  {
-    name: 'trace',
-    usage: 'trace <node>',
-    summary: 'trace the route to a node',
-    minClearance: 2,
-    run(_args, _env, io) {
-      io.err('trace: netd: node table not loaded (relay maintenance)');
     },
   },
   {
@@ -574,4 +562,5 @@ export const COMMANDS: readonly Command[] = [
   },
 ];
 
+export const COMMANDS: readonly Command[] = [...BASE_COMMANDS, ...NET_COMMANDS];
 export const COMMAND_NAMES: readonly string[] = COMMANDS.map((c) => c.name);

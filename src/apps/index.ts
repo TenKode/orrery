@@ -1,6 +1,9 @@
 import type { AppManifest } from '../os/apps';
 import { archiveApp } from './archive';
+import { diagApp } from './diag';
 import { klogApp } from './klog';
+import { netmapApp } from './netmap';
+import { netmonApp } from './netmon';
 import { sessionApp } from './session';
 import { configApp } from './settings';
 import { terminalApp } from './terminal';
@@ -12,7 +15,7 @@ export type { TerminalHandle } from './terminal';
  * The application registry. The OS discovers programs only through this list;
  * applications never import one another.
  */
-export const APPS: readonly AppManifest[] = [terminalApp, archiveApp, sessionApp, klogApp, configApp];
+export const APPS: readonly AppManifest[] = [terminalApp, archiveApp, netmapApp, netmonApp, diagApp, sessionApp, klogApp, configApp];
 
 export interface Placement {
   readonly id: string;

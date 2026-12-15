@@ -10,7 +10,8 @@ export const SystemProvider = SystemContext.Provider;
 /** OS services that applications may call. Provided by the Shell. */
 export interface OsServices {
   readonly apps: readonly AppManifest[];
-  openApp(id: string): void;
+  /** Opens (or focuses) a program, optionally on a subject such as a case number or node. */
+  openApp(id: string, arg?: string): void;
   reboot(): void;
   purge(): void;
 }

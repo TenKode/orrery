@@ -4,6 +4,7 @@ import type { Paragraph } from '../../engine/archive';
 import { allDocuments, getDocument, renderBody, search } from '../../engine/archive';
 import { CLEARANCE_NAMES } from '../../engine';
 import type { AppProps } from '../../os/apps';
+import { useAppRequest } from '../../os/requests';
 import { useSim, useSystem } from '../../os/system';
 import './archive.css';
 
@@ -17,6 +18,19 @@ export function ArchiveApp(_props: AppProps) {
   const [type, setType] = useState<DocType | 'all'>('all');
   const [openId, setOpenId] = useState<string | null>(null);
   const [trail, setTrail] = useState<string[]>([]);
+
+  // A case number passed by another program or `open archive <case>` opens that case.
+  const req = useAppRequest('archive');
+  const [seenReq, setSeenReq] = useState(0);
+  if (req && req.seq !== seenReq) {
+    setSeenReq(req.seq);
+    if (getDocument(req.arg)) {
+      setOpenId(req.arg);
+      setTrail([]);
+      setQuery('');
+      setType('all');
+    }
+  }
 
   const rows = useMemo(() => {
     const base = query.trim() ? search(query, clearance).map((h) => h.doc) : [...allDocuments()].sort((a, b) => a.id.localeCompare(b.id));

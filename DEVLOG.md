@@ -57,3 +57,32 @@
 - The earn-ASH test exceeded the default timeout because the AXIOM review is deliberately slow; it now has its own budget.
 
 **Next: Phase 3**, the living network: relay nodes, the intelligence map, the network monitor, satellites, and real `connect` and `trace`.
+
+## Phase 3: The living network (2026-12-15)
+
+**Built**
+
+- Network: 18 authored sites (the core, facilities, SIGHT stations KV, HL, TR, MB and three newer ones, CHORUS bases, satellite uplinks) plus 34 relays generated along real great-circle routes from a fixed seed, so every operator sees the same 52-node, 89-link network. Stations the lore says are reached only by satellite stay that way.
+- Traffic as flows, not random numbers: every site sends its department's traffic to ORRERY-1, AXIOM polls every node, the core feeds FOUNDRY and LEDGER. Flows are routed by shortest latency; link load is the sum of what is routed over it; latency is propagation (fibre, cable, microwave, or a geostationary hop) plus a queue that grows with load; node load is the traffic it switches. Packets shown anywhere are samples of the same flows. Rare precursor captures (PRC) arrive from stations with a register number and an 11.040 s lead.
+- Scheduled maintenance on a global 10-minute cycle, announced a minute ahead by cron; traffic reroutes around the relay.
+- Processes: 27 resident processes with owners, PIDs, demand curves and memory. Host CPU and memory are now the sum of the process table, so `ps`, Diagnostics and the core meters always agree. Processes that serve a department slow down when its traffic does. `wardend` has no owner, cannot be stopped, and wakes for three quarters of a second once every 11.04 s.
+- Consequences: killing a service drops its traffic everywhere at once until the watchdog restarts it; killing `axiomd` is a critical event that costs integrity; `isolate` cuts a node off permanently and the decision survives every later session. Below ASH these are refused and AXIOM logs the attempt.
+- Satellites: six fictional satellites on circular orbits computed from sim time (epoch: the first KV recording), with ground tracks and downlinks to uplinks in view. The map shows the day/night terminator from the sun's sub-point.
+- Terminal: `ps`, `kill`, `netstat` (summary, `-n` nodes, `-l` links), and real `connect`, `trace` and `isolate`. `status` reports the network and watchdog. `open <program> <subject>` opens a program on a case or node. `/etc/crontab` and `/etc/hosts` describe the real schedule and node table. Narrow consoles get compact tables.
+- Intelligence Network map: dot-matrix land rasterised at build time from Natural Earth 110m (no runtime dependency, nothing fetched), link dashes that run at a speed set by load, packets travelling their routes, satellite tracks, node inspection gated at ASH (designators only for restricted sites), route highlighting, case links that open the archive, label collision avoidance, and a stacked layout in tall windows.
+- Network Monitor (ASH): canvas packet capture with a filter language (`src:SIGHT-* proto:PRC !flag:KA size:>4000`), hold, per-packet route detail, link load and latency history, departmental bandwidth, and a force-laid topology view. PRC rows open the case on the 11.04 second lead.
+- Diagnostics: integrity, load, memory, per-core traces, a 128 MiB-block memory map by owner, a sortable process table with two-step KILL, site health, and the watchdog's state.
+
+**Tests**
+
+- 93 unit tests (25 new): topology reachability and satellite-only stations, network invariants checked across a simulated day (department totals equal the total, link load equals its traffic, latency never below propagation, dark nodes carry nothing, packet paths valid, process CPU sums to host CPU, memory covers the process table), the kill and watchdog cycle, refusals, isolation persisting to a new session, maintenance timing, precursor capture, a 30-minute catch-up budget, the filter language, and the network commands.
+- 16 browser tests (4 new): map selection and clearance gating; killing `sightrecv` in Diagnostics and seeing it on the monitor, the map and the kernel log together; isolation visible everywhere and surviving reload; monitor filter. Two consecutive full runs passed.
+
+**Found and fixed during review**
+
+- The flags array was copied every tick, so the host rewrote the operator record four times a second. Flags are now copy-on-write; a test pins it.
+- Network ticks first cost 42 us; scratch buffers and cached flow plans brought a 30-minute catch-up to about 180 ms.
+- Antimeridian rings smeared across the land mask; they are unwrapped and Antarctica is closed through the pole.
+- Map labels collided in Europe; the map wasted height in tall windows; night shading was too subtle; the link latency trace exaggerated jitter; `ps` and `netstat` wrapped on phones.
+
+**Next: Phase 4**, events and operations: the event scheduler and its event types, Operations Center with the alert rail, WARDEN messages, internal messaging, and a believable record of what happened while the operator was away.

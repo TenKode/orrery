@@ -9,6 +9,7 @@ import { watchFullscreen } from './fullscreen';
 import type { OsServices } from './system';
 import { OsProvider, useNvram, useSystem } from './system';
 import { useWm } from './windows/store';
+import { useRequests } from './requests';
 import '../os/boot/boot.css';
 
 const NARROW = '(max-width: 899px)';
@@ -48,9 +49,11 @@ export function Shell() {
   const services = useMemo<OsServices>(
     () => ({
       apps: APPS,
-      openApp: (id) => {
+      openApp: (id, arg) => {
         const app = APPS.find((a) => a.id === id);
-        if (app) useWm.getState().open(app);
+        if (!app) return;
+        if (arg) useRequests.getState().post(id, arg);
+        useWm.getState().open(app);
       },
       reboot: () => {
         nvram.flush();

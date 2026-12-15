@@ -2,6 +2,7 @@ import { allDocuments } from '../archive';
 import type { Intent } from '../types';
 import { normalize } from '../vfs';
 import { COMMANDS } from './commands';
+import { nodeIds, procNames } from './netcommands';
 import { tokenize } from './parser';
 import type { Effect, Io, OutLine, ShellEnv, ShellResult } from './types';
 
@@ -80,6 +81,12 @@ export function complete(input: string, env: ShellEnv): Completion {
         break;
       case 'doc':
         candidates = position === 1 && !/^[A-Z]{3}-/i.test(current) ? ['read'] : allDocuments().map((d) => d.id);
+        break;
+      case 'node':
+        candidates = nodeIds(env.state);
+        break;
+      case 'proc':
+        candidates = procNames(env.state);
         break;
       case 'path':
       case 'dir':

@@ -126,7 +126,7 @@ export function TerminalView({ focused, onReady }: { focused: boolean; onReady?:
       let cleared = false;
       for (const e of r.effects) {
         if (e.type === 'clear') cleared = true;
-        else if (e.type === 'open') os.openApp(e.appId);
+        else if (e.type === 'open') os.openApp(e.appId, e.arg);
         else if (e.type === 'reboot') window.setTimeout(() => os.reboot(), 600);
         else if (e.type === 'purge') window.setTimeout(() => os.purge(), 900);
       }

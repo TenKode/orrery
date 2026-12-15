@@ -1,8 +1,11 @@
 import type { Draft } from './draft';
-import { appendLog, finalize, toDraft } from './draft';
+import { addFlag, appendLog, finalize, toDraft } from './draft';
 import { Rng } from './rng';
 import { tickKernelLog } from './subsystems/klog';
 import { tickSystem } from './subsystems/system';
+import { emptyNet, tickNetwork } from './subsystems/network';
+import { aliveNames, initialProcs, killProcess, tickProcesses } from './subsystems/processes';
+import { TOPOLOGY } from './network/topology';
 import { REVIEW_TICKS } from '../content/clearance';
 import { standing } from './clearance';
 import type { EngineInit, Intent, SimState } from './types';
@@ -21,11 +24,12 @@ export class Engine {
   private readonly listeners = new Set<Listener>();
 
   constructor(init: EngineInit) {
-    const draft: Draft = {
+    const seed = init.seed >>> 0;
+    const initial: SimState = {
       tick: 0,
       time: init.startTime,
-      rng: init.seed >>> 0,
-      seed: init.seed >>> 0,
+      rng: seed,
+      seed,
       operator: init.operator,
       session: init.session,
       firstContact: init.firstContact,
@@ -38,7 +42,10 @@ export class Engine {
       log: [],
       logSeq: 0,
       review: null,
+      net: emptyNet(),
+      procs: initialProcs(seed, init.flags),
     };
+    const draft: Draft = toDraft(initial);
     this.state = finalize(draft);
     // Pre-roll one minute of history so graphs and logs are populated the moment the link opens.
     // The machine was running before the operator arrived; tick 0 is the moment of connection.
@@ -63,6 +70,8 @@ export class Engine {
     for (let i = 0; i < count; i++) {
       d.tick += 1;
       d.time += TICK_MS;
+      tickNetwork(d, rng, aliveNames(d));
+      tickProcesses(d);
       tickSystem(d);
       tickKernelLog(d, rng);
       tickReview(d);
@@ -79,7 +88,7 @@ export class Engine {
         break;
       case 'flag':
         if (d.flags.includes(intent.flag)) return;
-        d.flags.push(intent.flag);
+        addFlag(d, intent.flag);
         break;
       case 'clearance/request': {
         if (d.review) return;
@@ -92,8 +101,21 @@ export class Engine {
       case 'access/denied': {
         const flag = `denied:${intent.target}`;
         const repeat = d.flags.includes(flag);
-        if (!repeat) d.flags.push(flag);
+        if (!repeat) addFlag(d, flag);
         appendLog(d, 'axiomd', `access denied: ${d.operator} -> ${intent.target}${repeat ? ' (repeat)' : ''}`, 'warn');
+        break;
+      }
+      case 'proc/kill':
+        killProcess(d, intent.pid);
+        break;
+      case 'net/isolate':
+        if (!isolate(d, intent.node)) return;
+        break;
+      case 'net/connect': {
+        const node = TOPOLOGY.nodes[TOPOLOGY.index(intent.node) ?? -1];
+        if (!node) return;
+        appendLog(d, 'netd', `session T-11 -> ${node.id} opened by ${d.operator}`);
+        addFlag(d, `connect:${node.id}`);
         break;
       }
     }
@@ -118,9 +140,24 @@ function tickReview(d: Draft): void {
   const st = standing(d.clearance, d.flags);
   if (st.next === r.level && st.unmet?.length === 0) {
     d.clearance = r.level;
-    if (!d.flags.includes(`clearance:${r.level}`)) d.flags.push(`clearance:${r.level}`);
+    addFlag(d, `clearance:${r.level}`);
     appendLog(d, 'axiomd', `clearance review closed: ${d.operator} granted C${r.level} ${CLEARANCE_NAMES[r.level]}`);
   } else {
     appendLog(d, 'axiomd', `clearance review closed: ${d.operator} not granted`, 'warn');
   }
+}
+
+/** Cuts a node off for good. The decision is recorded as a flag and survives every later session. */
+function isolate(d: Draft, id: string): boolean {
+  const i = TOPOLOGY.index(id);
+  const node = i === undefined ? undefined : TOPOLOGY.nodes[i];
+  if (!node || node.kind === 'core') return false;
+  if (d.clearance < 2) {
+    appendLog(d, 'axiomd', `isolate refused: ${d.operator} -> ${node.id}, requires C2 ${CLEARANCE_NAMES[2]}`, 'warn');
+    return true;
+  }
+  if (d.flags.includes(`isolated:${node.id}`)) return false;
+  addFlag(d, `isolated:${node.id}`);
+  appendLog(d, 'netd', `${node.id} isolated by ${d.operator}; routes recomputed; this cannot be undone from T-11`, 'crit');
+  return true;
 }

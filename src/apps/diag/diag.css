@@ -1,0 +1,210 @@
+.diag {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100%;
+  background: var(--bg-0);
+}
+.diag-summary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-1);
+}
+.diag-big {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 10px 6px;
+  border-right: 1px solid var(--line);
+  min-width: 0;
+}
+.diag-big:last-child {
+  border-right: 0;
+}
+.diag-num {
+  font-size: var(--fs-title);
+  color: var(--ink-hi);
+  font-variant-numeric: tabular-nums;
+}
+.diag-num.crit {
+  color: var(--alert);
+}
+.diag-sub {
+  font-size: 10px;
+  color: var(--ink-dim);
+}
+.diag-body {
+  display: grid;
+  grid-template-columns: minmax(280px, 42%) 1fr;
+  min-height: 0;
+}
+.diag-left {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 4px 8px 8px;
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+}
+.diag-h {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 0 4px;
+  font-size: 10px;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  border-bottom: 1px solid var(--line);
+}
+.diag-aside {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.diag-cores {
+  position: relative;
+  height: 148px;
+  flex: none;
+}
+.diag-mem {
+  position: relative;
+  height: 64px;
+  flex: none;
+}
+.diag-cores canvas,
+.diag-mem canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.diag-sites {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  columns: 2;
+  column-gap: 12px;
+}
+.diag-sites li {
+  display: grid;
+  grid-template-columns: 1fr auto 34px;
+  gap: 6px;
+  align-items: center;
+  font-size: 10px;
+  line-height: 14px;
+  color: var(--ink);
+  break-inside: avoid;
+}
+.diag-st {
+  color: var(--ink-dim);
+  font-size: 9px;
+}
+.diag-sites li.s-down,
+.diag-sites li.s-unreachable {
+  color: var(--ink-faint);
+}
+.diag-sites li.s-down .diag-st,
+.diag-sites li.s-unreachable .diag-st,
+.diag-sites li.s-degraded .diag-st {
+  color: var(--ink-hi);
+}
+.diag-track {
+  height: 5px;
+  border: 1px solid var(--line-mid);
+  position: relative;
+}
+.diag-track span {
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  transform-origin: left;
+}
+.diag-right {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-height: 0;
+}
+.diag-tablewrap {
+  overflow-y: auto;
+  min-height: 0;
+}
+.diag-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.diag-table th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-weight: normal;
+  padding: 0;
+}
+.diag-table th button {
+  width: 100%;
+  padding: 2px 6px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--ink-dim);
+  text-align: inherit;
+}
+.diag-table th button:hover {
+  color: var(--ink-hi);
+}
+.diag-table th.r,
+.diag-table td.r {
+  text-align: right;
+}
+.diag-table td {
+  padding: 0 6px;
+  line-height: 16px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.diag-table tbody tr:hover td {
+  background: var(--bg-2);
+  color: var(--ink-hi);
+}
+.diag-table tr.unowned td {
+  color: var(--ink-hi);
+}
+.diag-kill {
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+  padding: 0 4px;
+  border: 1px solid transparent;
+}
+.diag-table tr:hover .diag-kill:not(:disabled) {
+  color: var(--ink);
+  border-color: var(--line-mid);
+}
+.diag-kill:disabled {
+  visibility: hidden;
+}
+.diag-kill.armed {
+  color: var(--bg-0) !important;
+  background: var(--ink-hi);
+  border-color: var(--ink-hi) !important;
+}
+.diag-foot {
+  padding: 2px 8px;
+  border-top: 1px solid var(--line);
+  background: var(--bg-1);
+  font-size: 10px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.diag-foot .hi,
+.diag-foot .warn {
+  color: var(--ink-hi);
+}
+.diag-foot .crit {
+  color: var(--alert);
+}
+.diag-foot .dim {
+  color: var(--ink-faint);
+}

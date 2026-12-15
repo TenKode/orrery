@@ -13,7 +13,10 @@ export type GlyphId =
   | 'fullscreen'
   | 'windowed'
   | 'run'
-  | 'archive';
+  | 'archive'
+  | 'map'
+  | 'netmon'
+  | 'diag';
 
 const PATHS: Record<GlyphId, string> = {
   close: 'M3 3L9 9M9 3L3 9',
@@ -29,6 +32,9 @@ const PATHS: Record<GlyphId, string> = {
   windowed: 'M4 1.5V4H1.5 M10.5 4H8V1.5 M8 10.5V8H10.5 M1.5 8H4V10.5',
   run: 'M2.5 2.5L9.5 6L2.5 9.5Z',
   archive: 'M1.5 2.5H10.5V5H1.5Z M2.5 5V10.5H9.5V5 M4.5 7H7.5',
+  map: 'M1.5 2.5H10.5V9.5H1.5Z M1.5 6H10.5 M6 2.5V9.5 M3.5 4.5H4.5 M7.5 7.5H8.5',
+  netmon: 'M1.5 9.5H10.5 M2.5 9.5V7 M4.5 9.5V4 M6.5 9.5V6 M8.5 9.5V2.5',
+  diag: 'M1.5 6H3.5L4.5 3L6 9L7.5 4.5L8.5 6H10.5',
 };
 
 export function Glyph({ id, size = 12, title }: { id: GlyphId; size?: number; title?: string }) {

@@ -1,19 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
-
-async function settle(page: Page) {
-  await page.locator('.win').first().waitFor();
-  // Only the desktop sweep and window draw-in; the terminal cursor blinks forever.
-  await page.evaluate(() => Promise.all([...document.querySelectorAll('.win, .os-arrive')].flatMap((w) => w.getAnimations()).map((a) => a.finished)));
-}
-
-async function run(page: Page, cmd: string) {
-  const input = page.locator('[data-app="terminal"] .term-capture');
-  await input.fill(cmd);
-  await input.press('Enter');
-  // Output streams a few lines per frame; wait until the queue drains.
-  await expect(page.locator('[data-app="terminal"] .term-input.busy')).toHaveCount(0);
-}
+import { run, settle } from './util';
 
 test('first boot plays in full, skips to identification, and lands on the desktop', async ({ page }) => {
   await page.goto('/');

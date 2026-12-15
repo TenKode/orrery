@@ -1,4 +1,5 @@
 import { DOCUMENTS } from './documents';
+import { NODES, RELAY_COUNT } from './network';
 import type { FsContext, FsDir, FsFile, FsNode } from './types';
 
 /**
@@ -152,6 +153,24 @@ Material above your clearance is listed but cannot be read.
 For search, use the Archive program or: archive <words>
 To read a case in the terminal: archive read <case number>`;
 
+const CRONTAB = `# ORRERY/K cron table. All times UTC. Edit through FOUNDRY change control only.
+# min       hour dom mon dow  job
+3-59/10     *    *   *   *    relay-maint --window 2m --notice 60s   # rotates through the relays
+*/2         *    *   *   *    axm-sweep --quiet
+0           2    *   *   0    ledger_idx --full                      # Sundays, see motd
+30          4    *   *   *    tape3 retension
+0           0    14  10  *    sight-anniv                            # DISABLED PER MEMO 88-14
+# clk2d is not scheduled. It runs anyway.
+`;
+
+function hosts(): string {
+  const rows = NODES.map((n) => `${n.id.padEnd(12)} ${n.kind.padEnd(9)} ${n.clearance > 1 ? '# restricted' : n.name}`);
+  return `# /etc/hosts: ORRERY network, static entries. Relays are listed by netd (${RELAY_COUNT} at last count).
+# Generated 2026-09-18. Do not add entries by hand; AXIOM compares this file against the node table.
+${rows.join('\n')}
+`;
+}
+
 export function buildFilesystem(ctx: FsContext, commands: readonly string[]): FsDir {
   const home = homeName(ctx.operator);
   return dir('', [
@@ -163,6 +182,8 @@ export function buildFilesystem(ctx: FsContext, commands: readonly string[]): Fs
         file('passwd', PASSWD, { mtime: '2026-11-02' }),
         file('clearance.tab', CLEARANCE_TAB, { mtime: '2019-04-30' }),
         file('orrery.conf', (c) => ORRERY_CONF.replace('${OPERATOR}', c.operator.toLowerCase()), { mtime: '2026-11-02' }),
+        file('crontab', CRONTAB, { mtime: '2022-06-14' }),
+        file('hosts', hosts, { mtime: '2026-09-18' }),
       ],
       { mtime: '2026-11-30' },
     ),

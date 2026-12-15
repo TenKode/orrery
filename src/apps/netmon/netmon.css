@@ -1,0 +1,177 @@
+.nmon {
+  display: grid;
+  grid-template-rows: auto minmax(150px, 40%) 1fr auto;
+  height: 100%;
+  background: var(--bg-0);
+}
+.nmon-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-1);
+}
+.nmon-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+.nmon-filter input {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg-0);
+  border: 1px solid var(--line-mid);
+  padding: 1px 6px;
+  color: var(--ink-hi);
+}
+.nmon-filter input::placeholder {
+  color: var(--ink-faint);
+}
+.nmon-count {
+  font-size: var(--fs-meta);
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+  min-width: 90px;
+  text-align: right;
+}
+.nmon-count.err {
+  color: var(--ink-hi);
+}
+.nmon-bar button {
+  border: 1px solid var(--line-mid);
+  padding: 0 8px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+.nmon-bar button.on {
+  background: var(--ink-hi);
+  color: var(--bg-0);
+}
+.nmon-top {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  min-height: 0;
+  border-bottom: 1px solid var(--line);
+}
+.nmon-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px 8px 6px;
+  border-right: 1px solid var(--line);
+}
+.nmon-panel:last-child {
+  border-right: 0;
+}
+.nmon-h {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  margin-bottom: 4px;
+}
+.nmon-h select {
+  min-width: 0;
+  max-width: 70%;
+  background: var(--bg-0);
+  color: var(--ink);
+  border: 1px solid var(--line-mid);
+  font: inherit;
+  font-size: 10px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.nmon-aside {
+  text-transform: none;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.nmon-graph {
+  flex: 1;
+  min-height: 40px;
+  position: relative;
+  border: 1px solid var(--line);
+}
+.nmon-graph canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.nmon-kv {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+.nmon-depts {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.nmon-depts li {
+  display: grid;
+  grid-template-columns: 64px 1fr 48px;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 15px;
+}
+.nmon-depts li span:last-child {
+  text-align: right;
+  color: var(--ink-dim);
+}
+.nmon-track {
+  height: 6px;
+  border: 1px solid var(--line-mid);
+  position: relative;
+}
+.nmon-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  transform-origin: left;
+  transition: transform var(--dur) linear;
+}
+.nmon-table {
+  position: relative;
+  min-height: 0;
+}
+.nmon-table canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.nmon-detail {
+  display: flex;
+  gap: 12px;
+  padding: 2px 8px;
+  border-top: 1px solid var(--line);
+  background: var(--bg-1);
+  font-size: 10px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nmon-detail .hi {
+  color: var(--ink-hi);
+}
+.nmon-detail .dim {
+  color: var(--ink-faint);
+}

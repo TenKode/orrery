@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EngineClock } from './clock';
 import { Engine } from './engine';
+import { assertNetworkInvariants } from './network/invariants';
 import type { EngineInit, SimState } from './types';
 import { CORE_COUNT, CPU_HISTORY, LOG_CAPACITY, MAX_CATCHUP_TICKS, MEM_TOTAL_MIB, TICK_MS } from './types';
 
@@ -28,6 +29,7 @@ function assertInvariants(s: SimState): void {
   expect(s.cpuHistory.length).toBeLessThanOrEqual(CPU_HISTORY);
   expect(s.time).toBe(init.startTime + s.tick * TICK_MS);
   for (let i = 1; i < s.log.length; i++) expect(s.log[i]!.seq).toBe(s.log[i - 1]!.seq + 1);
+  assertNetworkInvariants(s);
 }
 
 describe('engine', () => {
@@ -55,7 +57,7 @@ describe('engine', () => {
       assertInvariants(e.getState());
     }
     expect(e.getState().log.length).toBe(LOG_CAPACITY);
-  });
+  }, 60_000);
 
   it('log lines report the state they describe', () => {
     const e = new Engine(init);
@@ -166,5 +168,17 @@ describe('engine clock', () => {
     expect(c.resume()).toBe(MAX_CATCHUP_TICKS);
     c.stop();
     expect(c.running).toBe(false);
+  });
+});
+
+describe('engine identity', () => {
+  it('keeps the flags array identical across ticks until a flag is added', () => {
+    const e = new Engine(init);
+    const f0 = e.getState().flags;
+    e.step(50);
+    expect(e.getState().flags).toBe(f0);
+    e.dispatch({ type: 'flag', flag: 'read:x' });
+    expect(e.getState().flags).not.toBe(f0);
+    expect(Object.isFrozen(e.getState().flags)).toBe(true);
   });
 });
