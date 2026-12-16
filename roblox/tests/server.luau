@@ -1,0 +1,148 @@
+-- Runs Main.server.luau against stand-ins for the Roblox services it uses: remotes, players,
+-- Heartbeat and an in-memory DataStore. Checks the wiring a player's client relies on.
+
+local passed, failed = 0, 0
+local function check(cond, what, detail)
+	if cond then
+		passed += 1
+	else
+		failed += 1
+		print("FAIL: " .. what .. (detail and ("\n" .. tostring(detail)) or ""))
+	end
+end
+
+local function signal()
+	local s = { fns = {} }
+	function s:Connect(fn)
+		table.insert(self.fns, fn)
+		return { Disconnect = function() end }
+	end
+	function s:Fire(...)
+		for _, fn in ipairs(self.fns) do
+			fn(...)
+		end
+	end
+	return s
+end
+
+local fired = {}
+local instances = {}
+Instance = {
+	new = function(class)
+		local inst = { ClassName = class, Name = class, children = {} }
+		if class == "RemoteEvent" then
+			function inst:FireClient(p, msg)
+				table.insert(fired, { p = p, msg = msg })
+			end
+		end
+		table.insert(instances, inst)
+		return inst
+	end,
+}
+
+local store = {}
+local Players = { CharacterAutoLoads = true, PlayerRemoving = signal() }
+local RunService = { Heartbeat = signal() }
+local DataStoreService = {
+	GetDataStore = function(_, name)
+		return {
+			GetAsync = function(_, key)
+				return store[key]
+			end,
+			SetAsync = function(_, key, value)
+				store[key] = value
+			end,
+			RemoveAsync = function(_, key)
+				store[key] = nil
+			end,
+		}
+	end,
+}
+local services = { Players = Players, RunService = RunService, DataStoreService = DataStoreService, ReplicatedStorage = {} }
+game = {
+	GetService = function(_, name)
+		return services[name]
+	end,
+	BindToClose = function() end,
+}
+task = {
+	wait = function() end,
+	spawn = function(fn, ...)
+		fn(...)
+	end,
+	defer = function(fn, ...)
+		fn(...)
+	end,
+}
+warn = function(...)
+	print("warn:", ...)
+end
+
+module("server/Main")
+check(Players.CharacterAutoLoads == false, "no avatars")
+local remotes = {}
+for _, inst in ipairs(instances) do
+	if inst.Parent and inst.Parent.Name == "OrreryRemotes" then
+		remotes[inst.Name] = inst
+	end
+end
+check(remotes.Hello and remotes.Command and remotes.Complete and remotes.Lacuna and remotes.Push, "remotes created")
+
+local player = { UserId = 4242, Parent = Players, Name = "tester" }
+local hello = remotes.Hello.OnServerInvoke(player)
+check(hello and #hello.lines > 3, "hello greets")
+check(hello.status and hello.status.clearance == 1, "status in hello")
+local joined = {}
+for _, l in ipairs(hello.lines) do
+	table.insert(joined, l.text)
+end
+check(string.find(table.concat(joined, "\n"), "new operator enrolled", 1, true), "first link enrols", table.concat(joined, "\n"))
+
+local r = remotes.Command.OnServerInvoke(player, "whoami", 90)
+check(r and r.lines[1] and string.match(r.lines[1].text, "^OQC%-"), "command runs", r and r.lines[1] and r.lines[1].text)
+check(r.status and r.status.prompt, "command returns status")
+local c = remotes.Complete.OnServerInvoke(player, "who")
+check(c and c.input == "whoami ", "completion", c and c.input)
+check(remotes.Command.OnServerInvoke(player, 42) == nil, "bad argument ignored")
+remotes.Command.OnServerInvoke(player, "cat ~/.handover", 80)
+-- Rate limiting: a burst beyond the budget is refused.
+local limited = false
+for _ = 1, 30 do
+	local x = remotes.Command.OnServerInvoke(player, "pwd", 80)
+	if x and x.lines[1] and string.find(x.lines[1].text, "rate exceeded", 1, true) then
+		limited = true
+	end
+end
+check(limited, "rate limited")
+
+RunService.Heartbeat:Fire(0.3)
+check(#fired > 0, "status pushed on heartbeat")
+
+-- Saving on leave, and restoring on return.
+Players.PlayerRemoving:Fire(player)
+check(store["operator_4242"] ~= nil, "record saved on leave")
+local saved = store["operator_4242"]
+check(saved and saved.record and saved.record.flags and #saved.record.flags > 0, "flags saved")
+local hello2 = remotes.Hello.OnServerInvoke(player)
+check(hello2.status.operator == saved.record.operator, "same operator after rejoin")
+local joined2 = {}
+for _, l in ipairs(hello2.lines) do
+	table.insert(joined2, l.text)
+end
+check(string.find(table.concat(joined2, "\n"), "session 002", 1, true), "returning session counted", table.concat(joined2, "\n"))
+
+-- Reboot keeps the operator; purge re-enrols.
+local rb = remotes.Command.OnServerInvoke(player, "reboot", 80)
+local eff = rb and rb.effects and rb.effects[1]
+check(eff and eff.type == "reboot" and eff.greeting, "reboot returns a fresh greeting")
+check(eff and eff.greeting.status.operator == saved.record.operator, "reboot keeps the operator")
+local op = saved.record.operator
+local pg = remotes.Command.OnServerInvoke(player, "reboot --purge " .. op, 80)
+local peff = pg and pg.effects and pg.effects[1]
+check(peff and peff.type == "purge" and peff.greeting.status.operator ~= op, "purge re-enrols", peff and peff.greeting and peff.greeting.status.operator)
+check(remotes.Lacuna.OnServerInvoke(player, "send", "hello").ok == false, "lacuna refused below C5")
+
+print(string.format("%d passed, %d failed", passed, failed))
+if failed > 0 then
+	error("tests failed")
+end

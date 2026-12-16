@@ -13,7 +13,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "check": "npm run typecheck && npm run lint && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "roblox:export": "npx -y tsx roblox/tools/export-content.ts",
+    "roblox:test": "sh roblox/tools/test.sh"
   },
   "dependencies": {
     "@fontsource/jetbrains-mono": "^5.3.1",

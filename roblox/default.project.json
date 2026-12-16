@@ -1,0 +1,21 @@
+{
+  "name": "ORRERY",
+  "tree": {
+    "$className": "DataModel",
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "OrreryServer": {
+        "$path": "src/server"
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "OrreryClient": {
+          "$path": "src/client"
+        }
+      }
+    }
+  }
+}
