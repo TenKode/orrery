@@ -216,6 +216,27 @@ local function show(lines)
 	scrollToBottom()
 end
 
+-- Plays a boot sequence in time (lines carry `at`, ms from the start). Any key or click skips.
+local skipBoot = false
+local booting = false
+local function playBoot(lines)
+	booting = true
+	skipBoot = false
+	local start = os.clock()
+	for _, l in ipairs(lines or {}) do
+		if not skipBoot and l.at then
+			local due = start + l.at / 1000
+			while os.clock() < due and not skipBoot do
+				task.wait()
+			end
+		end
+		addLine(tostring(l.text or ""), l.tone)
+		follow = true
+		scrollToBottom()
+	end
+	booting = false
+end
+
 local function clearScreen()
 	for i = first, last do
 		if labels[i] then
@@ -306,7 +327,7 @@ local lacunaOpen = false
 local openLacuna -- forward
 
 local function runLine(line: string)
-	if busy then
+	if busy or booting then
 		return
 	end
 	busy = true
@@ -336,8 +357,8 @@ local function runLine(line: string)
 			clearScreen()
 			if e.greeting then
 				history = table.clone(e.greeting.history or {})
-				show(e.greeting.lines)
 				setStatus(e.greeting.status)
+				playBoot(e.greeting.lines)
 			end
 		elseif e.type == "lacuna" then
 			openLacuna(e)
@@ -405,6 +426,9 @@ box:GetPropertyChangedSignal("Text"):Connect(function()
 end)
 
 UserInputService.InputBegan:Connect(function(input)
+	if booting then
+		skipBoot = true
+	end
 	if lacunaOpen or input.UserInputType ~= Enum.UserInputType.Keyboard then
 		return
 	end
@@ -645,6 +669,7 @@ if not hello then
 	return
 end
 history = table.clone(hello.history or {})
-show(hello.lines)
 setStatus(hello.status)
+show({ { text = "press any key to skip", tone = "dim" } })
+playBoot(hello.lines)
 focus()

@@ -155,23 +155,81 @@ function Session:status()
 	}
 end
 
--- The banner shown when the link opens.
+local MODULES = {
+	{ "sched      fair-share scheduler", 160 },
+	{ "ecc        memory scrubber", 120 },
+	{ "tape       3 drives, retension daemon", 210 },
+	{ "disk       14 x 2 TB mirror set", 260 },
+	{ "clk        hydrogen maser reference", 140 },
+	{ "clk2d      secondary reference", 420, "DISCARD" },
+	{ "crypt      Q4 channel cipher", 180 },
+	{ "lnk        terminal multiplexer T-01..T-14", 150 },
+	{ "ledgerd    archive /ledger", 300 },
+	{ "axiomd     audit and access control", 220 },
+	{ "sightrecv  station uplink KV HL TR MB OS VN RD EK", 340 },
+	{ "klogd      kernel message buffer", 90 },
+}
+
+local function fingerprint(seed: string): string
+	local h1, h2 = Util.fnv1a(seed .. ":a"), Util.fnv1a(seed .. ":b")
+	local hex = string.format("%08X%08X", h1, h2)
+	return (string.gsub(hex, "(%x%x%x%x)", "%1:"):sub(1, -2))
+end
+
+-- The boot sequence and banner shown when the link opens. Lines carry `at` (ms from the start)
+-- so the client can play them in time; any key skips to the end.
 function Session:greeting()
 	local s = self.s
 	local lines = {}
-	local function out(text, tone)
-		table.insert(lines, { text = text, tone = tone or "normal" })
+	local t = 0
+	local function out(text, tone, gap)
+		t += gap or 0
+		table.insert(lines, { text = text, tone = tone or "normal", at = t })
 	end
-	out("ORRERY/K 7.3.1-q4  T-11 LINK ESTABLISHED", "hi")
-	out("channel keyed. fingerprint " .. string.format("%08X", Util.fnv1a(s.operator .. ":" .. s.session)) .. " verified.", "dim")
-	out("")
+	local function status(label, result, dur, tone)
+		t += dur
+		table.insert(lines, { text = Util.padEnd(label, 58, ".") .. " " .. result, tone = tone or "normal", at = t })
+	end
+	local fullBoot = self.firstLink or s.session <= 1
+	if fullBoot then
+		out("ORRERY ROM 4.11   (C) 1983 OFFICE OF QUIET CONTINUITY / FOUNDRY", "hi")
+		status("POST  cpu0..cpu15  ARGUS-Q4 3.2 GHz", "OK", 600)
+		status("POST  memory controller, 8 banks", "OK", 300)
+		for bank = 0, 7 do
+			out(string.format("  bank %d  0x%09X  %s  8192 MiB OK", bank, bank * 0x200000000, string.rep("█", 24)), "dim", 280)
+		end
+		out("loading ORRERY/K 7.3.1-q4 (build 1983.311.0442)", "hi", 300)
+		for _, m in ipairs(MODULES) do
+			status("  mod " .. m[1], m[3] or "OK", m[2], m[3] and "warn" or "normal")
+			if m[3] then
+				out("  w̵a̵r̵d̵e̵n̵: you are early", "crit", 60)
+				out("  clk2d: sample ahead of master by 11.040 s, discarded", "dim", 120)
+			end
+		end
+		out("crypt: establishing channel T-11 <-> ORRERY-1", "hi", 300)
+		out("  host fingerprint  " .. fingerprint(s.operator .. ":host"), "dim", 700)
+		out("  t11 fingerprint   " .. fingerprint(s.operator .. ":t11:" .. s.session), "dim", 700)
+		status("crypt: channel keyed, forward secrecy on", "OK", 500)
+		out("auth: operator identification", "hi", 400)
+		out("  operator  " .. s.operator, "hi", 900)
+		out("  print     " .. fingerprint(s.operator .. ":print"), "dim", 600)
+		out("  IDENTITY ACCEPTED", "hi", 900)
+		status("clearance: verifying against AXIOM register", "VERIFIED", 700)
+		out("  [ " .. Data.lvl(s.clearance) .. " ]", "hi", 300)
+		status("link: ORRERY-1 central mainframe", "CONNECTED", 900)
+	else
+		out("ORRERY ROM 4.11 · warm start", "dim")
+		status("kernel ORRERY/K 7.3.1-q4 resident", "OK", 300)
+		status("crypt: channel T-11 <-> ORRERY-1", "KEYED", 450)
+		status("auth: " .. s.operator .. ", session " .. string.format("%03d", s.session), "ACCEPTED", 500)
+		out("clearance: " .. Data.lvl(s.clearance), "hi", 300)
+	end
+	out("", "normal", 300)
 	if self.firstLink then
 		out("new operator enrolled: " .. s.operator, "warn")
 		out("first contact recorded at " .. Util.stamp(s.firstContact) .. " Z", "dim")
-	else
-		out("operator " .. s.operator .. ", session " .. string.format("%03d", s.session) .. ", " .. Data.lvl(s.clearance), "dim")
+		out("")
 	end
-	out("")
 	local motd = self.vfs:lookup("/etc/motd", 5, s.flagSet)
 	if motd.ok then
 		for _, l in ipairs(Util.split(self.vfs:read(motd.node, {}), "\n")) do
