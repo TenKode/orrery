@@ -1,0 +1,9 @@
+{
+  // ORRERY is a static site: Cloudflare serves the built files and runs no code.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "orrery",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist"
+  }
+}

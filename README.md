@@ -51,6 +51,8 @@ Connect the repository once in the Cloudflare dashboard (Workers & Pages, Create
 
 Every push to `main` then deploys, and every other branch gets a preview URL.
 
+Cloudflare's Create screen now starts with Workers, which asks for a build command and a deploy command instead of an output directory. That works too: `wrangler.jsonc` tells it to serve `dist` as static files. Use build command `npm run build` and deploy command `npx wrangler deploy`. `_headers` applies either way.
+
 `public/_headers` ships with the build. Its Content-Security-Policy lets the page load only its own files and connect to nothing (`connect-src 'none'`), so the simulation cannot reach any real system even by mistake. It also sets `noindex`, long-lived caching for hashed assets, and denies camera, microphone and location.
 
 To deploy by hand instead: `npx wrangler pages deploy dist --project-name orrery`.
