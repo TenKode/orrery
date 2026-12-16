@@ -140,6 +140,7 @@ Story text lives in the web build's `src/content`. After changing it:
 
 ```sh
 npm run roblox:export     # regenerates roblox/src/server/Orrery/Content/*.luau
+npm run roblox:parity     # re-records the web build's output for tests/parity.luau
 npm run roblox:test       # needs the luau CLI on PATH (or LUAU=/path/to/luau)
 cd roblox && rojo build -o build/ORRERY.rbxlx
 ```
@@ -148,3 +149,5 @@ The tests bundle the scripts with a small stand-in for `script`/`require` and ru
 the stock `luau` binary, so they need neither Studio nor Lune. `tests/client.luau` runs the
 real client and server together against fake instances, remotes and a virtual clock: it
 catches runtime faults and wiring mistakes, but it cannot tell you how the screen looks.
+`tests/parity.luau` checks that 226 commands (every archive case, file and man page) print
+exactly what the web build prints, apart from a short list of deliberate differences.
