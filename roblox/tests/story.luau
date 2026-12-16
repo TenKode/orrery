@@ -48,6 +48,11 @@ local v = r:next()
 check(math.abs(v - 0.6011037519201636) < 1e-12, "mulberry32 matches the web build", tostring(v))
 check(Util.stamp(Util.utcMs(1983, 10, 14, 2, 51, 6)) == "1983-10-14 02:51:06", "utc formatting", Util.stamp(Util.utcMs(1983, 10, 14, 2, 51, 6)))
 check(Engine.validOperator(Engine.formatOperator("KV", 417)), "operator check digits")
+check(Util.cleanText("ls\0 -l\n", 512) == "ls  -l ", "control characters become spaces", Util.cleanText("ls\0 -l\n", 512))
+check(Util.cleanText("a\255b", 512) == "a?b", "invalid UTF-8 replaced", Util.cleanText("a\255b", 512))
+check(Util.cleanText("\226\150\136\226\150\136", 4) == "\226\150\136", "cut on a character boundary")
+check(Util.cleanText("\237\160\128x", 512) == "?x" or Util.cleanText("\237\160\128x", 512) == "???x", "surrogates refused", Util.cleanText("\237\160\128x", 512))
+check(utf8.len(Util.cleanText("\240\159\152\128 ok \192\128", 512)) ~= nil, "output is always valid UTF-8")
 check(Engine.formatOperator("KV", 417) == "OQC-KV-417-66", "operator id format", Engine.formatOperator("KV", 417))
 
 -- ---------------------------------------------------------------- C1 to C2
@@ -172,6 +177,16 @@ if warden then
 	local handle = Engine.World.mailHandle(warden)
 	check(contains(text(sess, "mail " .. handle), "From:"), "read WARDEN's mail")
 	check(contains(text(sess, "mail reply " .. handle .. " who are you"), "UNREG-0"), "answer WARDEN")
+	for k = 1, 6 do
+		text(sess, "mail reply " .. handle .. " again " .. k)
+	end
+	local kept = 0
+	for _, f in ipairs(sess.s.flags) do
+		if Util.startsWith(f, "sent:" .. handle .. ":") then
+			kept += 1
+		end
+	end
+	check(kept == 3, "repeat replies are bounded in the saved record", tostring(kept))
 end
 step(sess, 80)
 check(Util.find(sess.s.world.mail, function(m)

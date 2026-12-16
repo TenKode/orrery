@@ -25,6 +25,7 @@ local BACKGROUND_MEAN = 630
 local WARDEN_REPLY_MS = 15000
 World.HINT_REVIEW_TICKS = 40
 World.REPLY_MAX = 600
+local SENT_KEEP = 3 -- replies remembered per story message
 World.OLDEST_LACUNA = "PRC-1986-0007"
 
 local LORE_STATIONS = {}
@@ -1191,7 +1192,19 @@ local function keepSent(s, E, m, text: string, to: string)
 	s.world.read[mail.id] = true
 	-- Replies to story mail are remembered across sessions.
 	if Util.startsWith(m.id, "m:") then
-		E.addFlag(s, "sent:" .. handle .. ":" .. s.time .. ":" .. text)
+		-- Keep the last few per message so a player cannot grow the saved record without bound.
+		local prefix = "sent:" .. handle .. ":"
+		local mine = {}
+		for idx, f in ipairs(s.flags) do
+			if Util.startsWith(f, prefix) then
+				table.insert(mine, idx)
+			end
+		end
+		for k = #mine - SENT_KEEP + 1, 1, -1 do
+			local f = table.remove(s.flags, mine[k])
+			s.flagSet[f] = nil
+		end
+		E.addFlag(s, prefix .. s.time .. ":" .. text)
 	end
 	E.addFlag(s, "replied:" .. m.id)
 end
@@ -1201,7 +1214,7 @@ function World.reply(s, E, id: string, text: string): string
 	local m = Util.find(s.world.mail, function(x)
 		return x.id == id
 	end)
-	local body = string.sub(Util.trim(string.gsub(text, "\r", "")), 1, World.REPLY_MAX)
+	local body = Util.trim(Util.cleanText(text, World.REPLY_MAX))
 	if not m or body == "" or m.kind == "sent" then
 		return "refused"
 	end

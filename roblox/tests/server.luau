@@ -105,6 +105,14 @@ local c = remotes.Complete.OnServerInvoke(player, "who")
 check(c and c.input == "whoami ", "completion", c and c.input)
 check(remotes.Command.OnServerInvoke(player, 42) == nil, "bad argument ignored")
 remotes.Command.OnServerInvoke(player, "cat ~/.handover", 80)
+local junk = remotes.Command.OnServerInvoke(player, "echo \255\254\0bad", 80)
+check(junk and junk.lines and utf8.len(table.concat((function()
+	local t = {}
+	for _, l in ipairs(junk.lines) do
+		table.insert(t, l.text)
+	end
+	return t
+end)(), "\n")) ~= nil, "malformed input never reaches output as invalid UTF-8")
 -- Rate limiting: a burst beyond the budget is refused.
 local limited = false
 for _ = 1, 30 do

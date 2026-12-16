@@ -111,6 +111,10 @@ end
 
 Hello.OnServerInvoke = function(p)
 	local entry = ensure(p)
+	if entry.greeted and not allow(entry) then
+		return nil
+	end
+	entry.greeted = true
 	return greeting(entry)
 end
 
@@ -130,7 +134,7 @@ Command.OnServerInvoke = function(p, line, cols)
 	end
 	setCols(entry, cols)
 	entry.sess:advance(Util.nowMs())
-	local r = entry.sess:run(string.sub(line, 1, 512))
+	local r = entry.sess:run(Util.cleanText(line, 512))
 	for _, e in ipairs(r.effects) do
 		if e.type == "reboot" or e.type == "purge" then
 			if e.type == "purge" then
@@ -157,7 +161,7 @@ Complete.OnServerInvoke = function(p, input)
 	if not entry or type(input) ~= "string" or not allow(entry) then
 		return nil
 	end
-	return entry.sess:complete(string.sub(input, 1, 512))
+	return entry.sess:complete(Util.cleanText(input, 512))
 end
 
 Lacuna.OnServerInvoke = function(p, action, text)
@@ -172,7 +176,7 @@ Lacuna.OnServerInvoke = function(p, action, text)
 	if action ~= "send" or type(text) ~= "string" then
 		return nil
 	end
-	local r = entry.sess:sendLacuna(string.sub(text, 1, 200))
+	local r = entry.sess:sendLacuna(Util.cleanText(text, 200))
 	task.spawn(persist, p, entry)
 	return r
 end

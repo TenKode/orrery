@@ -4,6 +4,7 @@
 -- without API access, an outage) the session runs from memory and says so.
 
 local DataStoreService = game:GetService("DataStoreService")
+local Util = require(script.Parent.Util)
 
 local Persistence = {}
 
@@ -48,7 +49,7 @@ local function sanitize(data)
 	local flags = {}
 	if type(r.flags) == "table" then
 		for _, f in ipairs(r.flags) do
-			if type(f) == "string" and #f <= 700 then
+			if type(f) == "string" and #f <= 700 and Util.cleanText(f, 700) == f then
 				table.insert(flags, f)
 			end
 		end
@@ -56,8 +57,8 @@ local function sanitize(data)
 	local history = {}
 	if type(data.history) == "table" then
 		for _, h in ipairs(data.history) do
-			if type(h) == "string" then
-				table.insert(history, string.sub(h, 1, 512))
+			if type(h) == "string" and #history < 200 then
+				table.insert(history, Util.cleanText(h, 512))
 			end
 		end
 	end

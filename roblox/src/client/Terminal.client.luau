@@ -70,10 +70,15 @@ statusBar.Font = FONT
 statusBar.TextSize = TEXT_SIZE - 1
 statusBar.TextColor3 = COLORS.dim
 statusBar.TextXAlignment = Enum.TextXAlignment.Left
+statusBar.TextTruncate = Enum.TextTruncate.AtEnd
 statusBar.Text = "  ORRERY/K   establishing link..."
 statusBar.Parent = root
 
 local touch = UserInputService.TouchEnabled
+-- Phones and tablets with no keyboard: the on-screen keyboard is opened only when asked for.
+local touchOnly = touch and not UserInputService.KeyboardEnabled
+local MAX_INPUT = 512 -- the server cuts at the same length
+local MAX_LABEL = 3000 -- longer lines are split so no single label gets huge
 local keysHeight = touch and 40 or 0
 local inputHeight = TEXT_SIZE + 12
 
@@ -123,6 +128,8 @@ box.PlaceholderColor3 = COLORS.dim
 box.PlaceholderText = ""
 box.TextXAlignment = Enum.TextXAlignment.Left
 box.ClearTextOnFocus = false
+box.TextTruncate = Enum.TextTruncate.None
+box.ClipsDescendants = true
 box.Text = ""
 box.Parent = inputRow
 
@@ -141,9 +148,15 @@ layoutInput()
 local order = 0
 local lineCount = 0
 
+local cachedWidth = nil
 local function charWidth(): number
-	local size = TextService:GetTextSize(string.rep("M", 20), TEXT_SIZE, FONT, Vector2.new(10000, 100))
-	return size.X / 20
+	if not cachedWidth then
+		local ok, size = pcall(function()
+			return TextService:GetTextSize(string.rep("M", 20), TEXT_SIZE, FONT, Vector2.new(10000, 100))
+		end)
+		cachedWidth = ok and size.X > 0 and size.X / 20 or TEXT_SIZE * 0.6
+	end
+	return cachedWidth
 end
 
 local function columns(): number
@@ -173,7 +186,18 @@ scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 	follow = atBottom()
 end)
 
-local function addLine(text: string, tone: string?)
+local addLine
+addLine = function(text: string, tone: string?)
+	if #text > MAX_LABEL then
+		-- Split on a UTF-8 boundary: step back over continuation bytes.
+		local cut = MAX_LABEL
+		while cut > 1 and bit32.band(string.byte(text, cut + 1) or 0, 0xC0) == 0x80 do
+			cut -= 1
+		end
+		addLine(string.sub(text, 1, cut), tone)
+		addLine(string.sub(text, cut + 1), tone)
+		return
+	end
 	order += 1
 	local label = Instance.new("TextLabel")
 	label.Name = "L" .. order
@@ -204,16 +228,23 @@ local function addLine(text: string, tone: string?)
 	end
 end
 
-local function show(lines)
-	if not lines then
+-- keepView: output the player did not ask for (notices) leaves a scrolled-up view where it is.
+local function show(lines, keepView: boolean?)
+	if type(lines) ~= "table" then
 		return
 	end
 	for _, l in ipairs(lines) do
-		addLine(tostring(l.text or ""), l.tone)
+		if type(l) == "table" then
+			addLine(tostring(l.text or ""), type(l.tone) == "string" and l.tone or nil)
+		end
 	end
-	-- New output from the player's own command always brings the view down.
-	follow = true
-	scrollToBottom()
+	if not keepView then
+		-- New output from the player's own command always brings the view down.
+		follow = true
+	end
+	if follow then
+		scrollToBottom()
+	end
 end
 
 -- Plays a boot sequence in time (lines carry `at`, ms from the start). Any key or click skips.
@@ -235,6 +266,16 @@ local function playBoot(lines)
 		scrollToBottom()
 	end
 	booting = false
+end
+
+-- Notices that arrive during the boot sequence wait for it to finish.
+local heldPushes = {}
+local function flushPushes()
+	local held = heldPushes
+	heldPushes = {}
+	for _, lines in ipairs(held) do
+		show(lines, true)
+	end
 end
 
 local function clearScreen()
@@ -315,7 +356,11 @@ local history = {}
 local histIndex = nil
 local busy = false
 
-local function focus()
+local function focus(force: boolean?)
+	-- On a phone, grabbing focus opens the keyboard over half the screen: only do it when asked.
+	if touchOnly and not force then
+		return
+	end
 	task.defer(function()
 		if not box:IsFocused() and gui.Enabled then
 			box:CaptureFocus()
@@ -359,6 +404,7 @@ local function runLine(line: string)
 				history = table.clone(e.greeting.history or {})
 				setStatus(e.greeting.status)
 				playBoot(e.greeting.lines)
+				flushPushes()
 			end
 		elseif e.type == "lacuna" then
 			openLacuna(e)
@@ -371,8 +417,11 @@ box.FocusLost:Connect(function(enter)
 		local line = box.Text
 		box.Text = ""
 		runLine(line)
-	end
-	if not lacunaOpen then
+		if not lacunaOpen then
+			-- After Enter the line is ready for the next command, on every device.
+			focus(true)
+		end
+	elseif not lacunaOpen then
 		focus()
 	end
 end)
@@ -420,7 +469,17 @@ end
 
 -- Tab arrives as a character in the TextBox on some platforms; treat it as completion.
 box:GetPropertyChangedSignal("Text"):Connect(function()
-	if string.find(box.Text, "\t", 1, true) then
+	local t = box.Text
+	if #t > MAX_INPUT then
+		box.Text = string.sub(t, 1, MAX_INPUT)
+		return
+	end
+	-- Pasted text can carry newlines; a terminal line has none.
+	if string.find(t, "[\r\n]") then
+		box.Text = string.gsub(t, "[\r\n]+", " ")
+		return
+	end
+	if string.find(t, "\t", 1, true) then
 		completeLine()
 	end
 end)
@@ -459,11 +518,50 @@ UserInputService.InputBegan:Connect(function(input)
 	end
 end)
 
-root.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		if not lacunaOpen then
-			focus()
+-- A click anywhere, or a tap that is not a scroll, puts the cursor back on the command line.
+local tapStart = nil
+UserInputService.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch then
+		tapStart = input.Position
+	end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if lacunaOpen or booting then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		focus()
+	elseif input.UserInputType == Enum.UserInputType.Touch and tapStart then
+		if (input.Position - tapStart).Magnitude < 12 then
+			focus(true)
 		end
+		tapStart = nil
+	end
+end)
+
+-- Keep the command line above the on-screen keyboard.
+local function avoidKeyboard()
+	local ok, visible, pos = pcall(function()
+		return UserInputService.OnScreenKeyboardVisible, UserInputService.OnScreenKeyboardPosition
+	end)
+	local lift = 0
+	if ok and visible and pos and pos.Y > 0 then
+		lift = math.max(0, root.AbsoluteSize.Y - pos.Y - keysHeight)
+	end
+	inputRow.Position = UDim2.new(0, 8, 1, -inputHeight - keysHeight - 4 - lift)
+	scroll.Size = UDim2.new(1, -16, 1, -(TEXT_SIZE + 14) - inputHeight - keysHeight - 6 - lift)
+	if follow then
+		task.defer(scrollToBottom)
+	end
+end
+pcall(function()
+	UserInputService:GetPropertyChangedSignal("OnScreenKeyboardVisible"):Connect(avoidKeyboard)
+	UserInputService:GetPropertyChangedSignal("OnScreenKeyboardPosition"):Connect(avoidKeyboard)
+end)
+scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	cachedWidth = nil
+	if follow then
+		scrollToBottom()
 	end
 end)
 
@@ -481,7 +579,7 @@ if touch then
 	row.Parent = keys
 	local function key(label, fn)
 		local b = Instance.new("TextButton")
-		b.Size = UDim2.new(0.2, -6, 1, 0)
+		b.Size = UDim2.new(1 / 6, -6, 1, 0)
 		b.BackgroundColor3 = COLORS.bar
 		b.BorderSizePixel = 0
 		b.Font = FONT
@@ -503,6 +601,9 @@ if touch then
 		local line = box.Text
 		box.Text = ""
 		runLine(line)
+	end)
+	key("KBD", function()
+		focus(true)
 	end)
 end
 
@@ -646,10 +747,16 @@ Push.OnClientEvent:Connect(function(msg)
 	if type(msg) ~= "table" then
 		return
 	end
-	if msg.lines and #msg.lines > 0 then
-		show(msg.lines)
+	if type(msg.lines) == "table" and #msg.lines > 0 then
+		if booting then
+			table.insert(heldPushes, msg.lines)
+		else
+			show(msg.lines, true)
+		end
 	end
-	setStatus(msg.status)
+	if type(msg.status) == "table" then
+		setStatus(msg.status)
+	end
 end)
 
 show({ { text = "T-11: dialling ORRERY-1 ...", tone = "dim" } })
@@ -672,4 +779,5 @@ history = table.clone(hello.history or {})
 setStatus(hello.status)
 show({ { text = "press any key to skip", tone = "dim" } })
 playBoot(hello.lines)
-focus()
+flushPushes()
+focus(true)

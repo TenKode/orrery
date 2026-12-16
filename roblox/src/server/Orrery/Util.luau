@@ -112,6 +112,42 @@ function Util.padStart(s: string, w: number, ch: string?): string
 	return string.rep(ch or " ", w - n) .. s
 end
 
+-- Player text made safe to show and to store: valid UTF-8 only (DataStores refuse anything
+-- else), control characters turned into spaces, cut on a character boundary at maxBytes.
+function Util.cleanText(s: string, maxBytes: number): string
+	local out = {}
+	local used = 0
+	local i = 1
+	local n = #s
+	while i <= n do
+		local c = string.byte(s, i)
+		local len = if c < 0x80 then 1 elseif c >= 0xC2 and c < 0xE0 then 2 elseif c >= 0xE0 and c < 0xF0 then 3 elseif c >= 0xF0 and c < 0xF5 then 4 else 0
+		local piece = " "
+		local step = 1
+		if len == 1 then
+			piece = (c < 32 or c == 127) and " " or string.char(c)
+		elseif len > 1 and i + len - 1 <= n then
+			local ok, cp = pcall(utf8.codepoint, s, i)
+			local bytes = string.sub(s, i, i + len - 1)
+			if ok and cp and not (cp >= 0xD800 and cp <= 0xDFFF) and cp <= 0x10FFFF and utf8.char(cp) == bytes then
+				piece = (cp >= 0x80 and cp < 0xA0) and " " or bytes
+				step = len
+			else
+				piece = "?"
+			end
+		else
+			piece = "?"
+		end
+		if used + #piece > maxBytes then
+			break
+		end
+		table.insert(out, piece)
+		used += #piece
+		i += step
+	end
+	return table.concat(out)
+end
+
 -- First w code points of s.
 function Util.sub(s: string, i: number, j: number?): string
 	local n = Util.len(s)
