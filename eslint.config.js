@@ -38,7 +38,7 @@ export default tseslint.config(
     rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
   },
   {
-    files: ['*.config.ts', 'tests/**/*.ts', 'scripts/**/*.{ts,mjs}'],
+    files: ['*.config.ts', 'tests/**/*.ts', 'scripts/**/*.{ts,mjs}', 'roblox/tools/**/*.{ts,mjs}'],
     languageOptions: { globals: globals.node },
   },
 );

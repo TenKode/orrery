@@ -154,7 +154,9 @@ describe('progression', () => {
     t.run('cat ~/notes.txt'); // points at the archive and clearance
     t.run('ls -a'); // finds the handover note
     t.run('cat .handover'); // tells them what AXIOM looks for
-    t.run('cat /var/log/boot.log');
+    const boot = t.text('cat /var/log/boot.log');
+    expect(boot).toContain('first light');
+    expect(boot).not.toContain('[object Object]');
     t.run('archive station');
     t.run('archive read INC-1983-0001');
     t.run('archive read DIR-1983-0001');
