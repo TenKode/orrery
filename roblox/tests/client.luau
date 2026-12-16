@@ -597,7 +597,14 @@ end
 -- A phone: no keyboard until asked for, touch keys, and the line rises above the keyboard.
 local p3 = newPlayer(3003)
 startClient(p3, true)
+run(1)
+ReplicatedStorage.OrreryRemotes.Push:FireClient(p3, { lines = { { text = "HELD-NOTICE", tone = "warn" } } })
+run(0.2)
+check(not contains(screen(), "HELD-NOTICE"), "notices wait while the boot plays")
 run(20)
+local booted = screen()
+local a, b = string.find(booted, "IDENTITY ACCEPTED", 1, true), string.find(booted, "HELD-NOTICE", 1, true)
+check(a and b and b > a, "held notices appear after the boot", booted)
 check(not client.box:IsFocused(), "phone: keyboard not forced open after boot")
 local keys = find(client.gui, "Keys")
 local labels = {}
