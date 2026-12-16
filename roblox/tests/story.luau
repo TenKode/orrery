@@ -205,6 +205,36 @@ check(string.match(text(sess, "cat /ledger/.lacunae/open.list"), "PRC%-1986%-000
 check(not sess:sendLacuna("again").ok or Engine.World.lacunaMessage(sess.s) == "THE CLOCK IS RIGHT. TRUST IT.", "sent once")
 check(contains(text(sess, "archive read " .. module("server/Orrery/Archive").selfCase(op)), "precursor sent from T-11"), "dossier records it")
 
+-- ---------------------------------------------------------------- every piece of lore opens at UMBRA
+local Documents = module("server/Orrery/Content/Documents")
+local badDocs = {}
+for _, d in ipairs(Documents) do
+	local out = text(sess, "archive read " .. d.id)
+	if contains(out, "internal fault") or not contains(out, d.id) then
+		table.insert(badDocs, d.id)
+	end
+end
+check(#badDocs == 0, "all " .. #Documents .. " archive documents open at C5", table.concat(badDocs, ", "))
+local badFiles, files = {}, 0
+local function walk(dir, path)
+	for _, c in ipairs(sess.vfs:list(dir, true, sess.s.flagSet)) do
+		local p = (path == "/" and "" or path) .. "/" .. c.name
+		if c.kind == "dir" then
+			if (c.clearance or 1) <= sess.s.clearance then
+				walk(c, p)
+			end
+		elseif (c.clearance or 1) <= sess.s.clearance then
+			files += 1
+			local out = text(sess, "cat " .. p)
+			if contains(out, "internal fault") then
+				table.insert(badFiles, p)
+			end
+		end
+	end
+end
+walk(sess.vfs.root, "/")
+check(files > 40 and #badFiles == 0, "every file in the tree reads at C5 (" .. files .. " files)", table.concat(badFiles, ", "))
+
 -- ---------------------------------------------------------------- persistence round trip
 local rec = sess:record()
 local again = Session.new(rec, { now = now + 3600000, absentMs = 10 * 60000 })
