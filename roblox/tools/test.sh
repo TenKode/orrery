@@ -6,7 +6,7 @@ LUAU="${LUAU:-luau}"
 here="$(cd "$(dirname "$0")/.." && pwd)"
 out="${TMPDIR:-/tmp}/orrery-roblox-tests"
 mkdir -p "$out"
-for t in story server; do
+for t in story server client; do
   node "$here/tools/bundle-test.mjs" "$here/tests/$t.luau" "$out/$t.luau"
   echo "== $t"
   "$LUAU" "$out/$t.luau"

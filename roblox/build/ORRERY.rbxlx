@@ -17021,7 +17021,7 @@ setStatus(hello.status)
 show({ { text = "press any key to skip", tone = "dim" } })
 playBoot(hello.lines)
 flushPushes()
-focus(true)
+focus()
 ]]></string>
           </Properties>
         </Item>

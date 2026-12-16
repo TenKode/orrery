@@ -1,10 +1,10 @@
-// Bundles the server modules into one Luau file that runs under the stock `luau` CLI, with a
+// Bundles the server modules and the client script into one Luau file that runs under the stock `luau` CLI, with a
 // tiny stand-in for Roblox's `script` / `require(instance)` so the same sources run unchanged.
 // Usage: node roblox/tools/bundle-test.mjs <tests.luau> <out.luau>
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const root = new URL('../src/server', import.meta.url).pathname;
+const root = new URL('../src', import.meta.url).pathname;
 const [, , testFile, outFile] = process.argv;
 
 function walk(dir) {
@@ -46,7 +46,7 @@ local function require(inst)
 end
 `;
 for (const file of walk(root)) {
-  const path = relative(join(root, '..'), file).replace(/\.luau$/, '').replace(/\.(server|client)$/, '').replace(/\\/g, '/');
+  const path = relative(root, file).replace(/\.luau$/, '').replace(/\.(server|client)$/, '').replace(/\\/g, '/');
   const src = readFileSync(file, 'utf8');
   bundle += `__defs[${JSON.stringify(path)}] = function(script)\n${src}\nend\n`;
 }
