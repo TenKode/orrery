@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { APPS, FIRST_RUN } from '../apps';
 import { MobileShell } from '../mobile/MobileShell';
+import { useAudio } from './audio/useAudio';
 import { Boot } from './boot/Boot';
 import type { BootKind } from './boot/script';
 import { Crt } from './crt/Crt';
@@ -40,6 +41,7 @@ export function Shell() {
   const skipBoot = new URLSearchParams(window.location.search).has('noboot');
   const [boot, setBoot] = useState<BootKind | null>(skipBoot ? null : firstLink ? 'full' : 'short');
   const [lacuna, setLacuna] = useState(false);
+  useAudio(lacuna);
 
   useEffect(() => watchFullscreen(), []);
   useEffect(() => {

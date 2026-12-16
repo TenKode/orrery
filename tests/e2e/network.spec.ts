@@ -31,8 +31,8 @@ test('killing a process shows on the monitor, the map and diagnostics at once', 
   await run(page, 'open diagd');
   await settle(page);
   const row = page.locator('.diag-table tr', { hasText: 'sightrecv' });
-  await row.getByRole('button', { name: 'Stop sightrecv' }).click();
-  await row.getByRole('button', { name: 'Stop sightrecv' }).click();
+  await row.getByRole('button', { name: 'Kill sightrecv' }).click();
+  await row.getByRole('button', { name: 'Confirm sightrecv' }).click();
   // Diagnostics: the process is gone and the watchdog is on it.
   await expect(page.locator('.diag-table tr', { hasText: 'sightrecv' })).toHaveCount(0);
   await expect(page.locator('.diag-foot')).toContainText('sightrecv restarting');

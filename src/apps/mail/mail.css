@@ -36,6 +36,7 @@
   min-height: 0;
 }
 .mail-none {
+  margin: 0;
   padding: 12px;
   color: var(--ink-dim);
 }

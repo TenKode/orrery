@@ -38,6 +38,21 @@ These boundaries are checked by `src/architecture.test.ts` and ESLint rules.
 
 ## Deploying
 
-Cloudflare Pages, static: build command `npm run build`, output directory `dist`. Not deployed yet.
+ORRERY is a static site on Cloudflare Pages. It has no server, no API and no secrets; every page load is self-contained.
+
+Connect the repository once in the Cloudflare dashboard (Workers & Pages, Create, Pages, Connect to Git) with:
+
+| Setting | Value |
+| --- | --- |
+| Framework preset | None |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+| Node version | from `.node-version` (22) |
+
+Every push to `main` then deploys, and every other branch gets a preview URL.
+
+`public/_headers` ships with the build. Its Content-Security-Policy lets the page load only its own files and connect to nothing (`connect-src 'none'`), so the simulation cannot reach any real system even by mistake. It also sets `noindex`, long-lived caching for hashed assets, and denies camera, microphone and location.
+
+To deploy by hand instead: `npx wrangler pages deploy dist --project-name orrery`.
 
 See `DEVLOG.md` for progress by phase.

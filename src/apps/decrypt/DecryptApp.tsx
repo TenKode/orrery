@@ -39,7 +39,7 @@ export function DecryptApp(_props: AppProps) {
   const p = puzzleById(id);
   return (
     <div className="dec">
-      <aside className="dec-index">
+      <aside className="dec-index" aria-label="Enciphered material">
         <div className="dec-h">Material</div>
         <ul>
           {PUZZLES.map((x) => {

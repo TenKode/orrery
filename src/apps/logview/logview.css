@@ -109,7 +109,7 @@
 }
 .lv-seq,
 .lv-src {
-  color: var(--ink-faint);
+  color: var(--ink-dim);
 }
 .lv-ts {
   color: var(--ink-dim);
@@ -144,4 +144,7 @@
   padding: 4px 10px;
   letter-spacing: 0.3em;
   margin-bottom: 10px;
+}
+.lv-file.sel .lv-c {
+  color: var(--ink);
 }

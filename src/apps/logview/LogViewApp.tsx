@@ -44,7 +44,7 @@ export function LogViewApp(_props: AppProps) {
 
   return (
     <div className="lv">
-      <aside className="lv-index">
+      <aside className="lv-index" aria-label="Log files">
         <div className="lv-h">/var/log/archive</div>
         <ul>
           {LOG_ARCHIVES.map((a) => {
@@ -85,7 +85,7 @@ export function LogViewApp(_props: AppProps) {
             </p>
           </div>
         ) : (
-          <div className="lv-lines selectable" role="log" aria-label={archive?.title}>
+          <div className="lv-lines selectable" role="log" tabIndex={0} aria-label={archive?.title}>
             {rows.map((l) => (
               <div key={l.seq} className={`lv-line ${l.level}${l.bad ? ' bad' : ''}`}>
                 <span className="lv-seq">{String(l.seq).padStart(5, '0')}</span>

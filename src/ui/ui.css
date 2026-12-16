@@ -157,3 +157,38 @@
 .ui-input:focus {
   border-color: var(--ink-hi);
 }
+
+.ui-slider-track {
+  position: relative;
+  width: 180px;
+  height: 12px;
+  border: 1px solid var(--line-mid);
+  background: repeating-linear-gradient(90deg, transparent 0 8px, var(--bg-0) 8px 9px);
+}
+.ui-slider-fill {
+  position: absolute;
+  inset: 2px;
+  transform-origin: left;
+  background: repeating-linear-gradient(90deg, var(--ink) 0 7px, transparent 7px 9px);
+}
+.ui-slider-track input {
+  position: absolute;
+  inset: -4px 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+  margin: 0;
+}
+.ui-slider-track:focus-within {
+  border-color: var(--ink-hi);
+}
+.ui-slider-val {
+  width: 4ch;
+  text-align: right;
+  font-size: var(--fs-meta);
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+.ui-slider.off {
+  opacity: 0.45;
+}

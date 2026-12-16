@@ -49,7 +49,7 @@ export function MailApp(_props: AppProps) {
 
   return (
     <div className="mail">
-      <aside className="mail-index">
+      <aside className="mail-index" aria-label="Mail folders">
         <div className="mail-folders" role="tablist" aria-label="Folders">
           <button type="button" role="tab" aria-selected={folder === 'inbox'} className={folder === 'inbox' ? 'on' : ''} onClick={() => setFolder('inbox')}>
             INBOX{unread ? ` · ${unread}` : ''}
@@ -61,12 +61,12 @@ export function MailApp(_props: AppProps) {
             SENT
           </button>
         </div>
-        <ul className="mail-list" role="listbox" aria-label="Messages">
-          {rows.length === 0 ? <li className="mail-none">{folder === 'inbox' ? 'Nothing addressed to you yet.' : folder === 'sent' ? 'You have not replied to anything.' : 'No traffic copied to you yet.'}</li> : null}
+        {rows.length === 0 ? <p className="mail-none">{folder === 'inbox' ? 'Nothing addressed to you yet.' : folder === 'sent' ? 'You have not replied to anything.' : 'No traffic copied to you yet.'}</p> : null}
+        <ul className="mail-list" role={rows.length ? 'listbox' : undefined} aria-label="Messages">
           {rows.map((m) => {
             const isUnread = !read.includes(m.id);
             return (
-              <li key={m.id}>
+              <li key={m.id} role="none">
                 <button
                   type="button"
                   role="option"

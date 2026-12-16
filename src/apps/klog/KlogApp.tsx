@@ -57,6 +57,7 @@ export function KlogApp(_props: AppProps) {
       <div
         ref={scroller}
         className="klog-lines selectable"
+        tabIndex={0}
         role="log"
         aria-live="off"
         onWheel={(e) => {

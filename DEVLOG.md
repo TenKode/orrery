@@ -146,3 +146,21 @@
 - A secret command above the operator's clearance used to say "permission denied", which told them it existed. It now says "command not found".
 
 **Next: Phase 6**, sound, settings, accessibility and performance, then Cloudflare Pages.
+
+## Phase 6: Sound, accessibility, performance and hosting (2026-12-16)
+
+**What changed**
+
+- Sound, off by default and entirely synthesised (no audio files): a master and four buses. Interface: key clicks, Enter, window open and close. Machine room: mains hum, its harmonics and a fan with old bearings. Signals: precursor keying, transmissions, WARDEN's letters, and a slow beating drone under LACUNA. Alerts: breach, lockdown and denied access. The audio context starts on the first keypress or click after sound is turned on, pauses with a hidden tab, and every sound comes from a pure state-change mapping that is unit tested. An SND light in the system bar toggles it; Config has a level for each bus.
+- Accessibility: an automated audit (axe) of every program, now a browser test. Fixed list semantics in the archive and mail, labelled landmarks, keyboard-focusable log panes, kill buttons whose names match what they show, and a header for the action column. Secondary text was brightened from 3.9:1 to 4.8:1 contrast; only decorative process ids and disabled controls stay dimmer. LACUNA has a button to leave, not only Esc. The phone terminal lists enciphered material on two lines.
+- Performance: an eight-hour idle run at UMBRA (115,200 ticks) stays bounded in every collection and takes about 0.03 ms a tick. In the browser, opening and closing every program sixty times levels off at about 8 MB of heap with no steady growth, and the map and monitor together hold 60 fps. The bundle is split into framework, content and OS chunks (68, 31 and 88 KB gzipped).
+- Hosting: `public/_headers` for Cloudflare Pages. The Content-Security-Policy allows only the site's own files and no network connections at all, so nothing in the simulation can reach a real system. Fonts now ship as files so the policy needs no exceptions; the built site was run under the policy with no violations. Also `noindex`, long-lived caching for hashed assets and a restrictive Permissions-Policy. `.node-version` pins Node 22 for the Pages build. The README has the dashboard settings.
+
+**Tests**
+
+- 151 unit tests (4 new): audio cues for quiet ticks, breaches, lockdowns, mail and denials; the eight-hour session.
+- 28 browser tests (2 new): the SND light and sound settings; an accessibility audit with every program open.
+
+**Not done here**
+
+- The Cloudflare Pages project itself has to be created from the owner's Cloudflare account: connect the GitHub repository once and every push to `main` deploys.

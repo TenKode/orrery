@@ -190,7 +190,7 @@ export function NetmapApp(_props: AppProps) {
             </svg>
           </div>
         </div>
-        <aside className="nm-panel">
+        <aside className="nm-panel" aria-label="Node details">
           {sel?.kind === 'node' ? (
             <NodePanel index={sel.index} showRoute={showRoute} setShowRoute={setShowRoute} onClose={() => setSel(null)} openCase={(id) => os.openApp('archive', id)} />
           ) : sel?.kind === 'sat' ? (

@@ -535,7 +535,12 @@ const BASE_COMMANDS: readonly Command[] = [
         for (const p of PUZZLES) {
           const open = p.clearance <= s.clearance;
           const solved = s.flags.includes(`solved:${p.id}`);
-          io.out(`  ${(open ? p.file : '(sealed)').padEnd(36)} ${p.kind.padEnd(13)} ${solved ? 'decrypted' : open ? 'open' : `C${p.clearance}`}`, solved ? 'normal' : open ? 'hi' : 'dim');
+          const state = solved ? 'decrypted' : open ? 'open' : `C${p.clearance}`;
+          const tone = solved ? 'normal' : open ? 'hi' : 'dim';
+          if ((env.cols ?? 80) < 64) {
+            io.out(`  ${open ? p.file : '(sealed)'}`, tone);
+            io.out(`    ${p.kind}, ${state}`, 'dim');
+          } else io.out(`  ${(open ? p.file : '(sealed)').padEnd(36)} ${p.kind.padEnd(13)} ${state}`, tone);
         }
         return;
       }

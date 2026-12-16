@@ -58,7 +58,7 @@ export function ArchiveApp(_props: AppProps) {
 
   return (
     <div className="arc">
-      <aside className="arc-index">
+      <aside className="arc-index" aria-label="Archive index">
         <div className="arc-search">
           <span className="label">find</span>
           <input value={query} onChange={(e) => setQuery(e.target.value)} spellCheck={false} aria-label="Search the archive" placeholder="case, title, words" />
@@ -77,7 +77,7 @@ export function ArchiveApp(_props: AppProps) {
           {rows.map((d) => {
             const sealed = d.clearance > readLevel(d, clearance, flags);
             return (
-              <li key={d.id}>
+              <li key={d.id} role="none">
                 <button
                   type="button"
                   role="option"

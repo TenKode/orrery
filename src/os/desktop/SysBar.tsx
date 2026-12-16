@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { CLEARANCE_NAMES } from '../../engine';
 import { Glyph } from '../../ui/Glyph';
 import { toggleFullscreen } from '../fullscreen';
-import { useOs, useSim, useSystem } from '../system';
+import { useNvram, useOs, useSim, useSystem } from '../system';
 import { useWm } from '../windows/store';
 import type { AppManifest } from '../apps';
 import { fmtDate, fmtTime } from './format';
@@ -63,6 +63,8 @@ function Lights() {
   const integrity = useSim((s) => Math.round(s.integrity * 10) / 10);
   const load = useSim((s) => Math.round((s.cpuHistory.at(-1) ?? 0) * 20) / 20);
   const [nvr, setNvr] = useState(false);
+  const sound = useNvram((d) => d.settings.audio.enabled);
+  const toggleSound = () => nvram.update((d) => ({ ...d, settings: { ...d.settings, audio: { ...d.settings.audio, enabled: !d.settings.audio.enabled } } }));
 
   useEffect(() => {
     let t = 0;
@@ -88,6 +90,9 @@ function Lights() {
       </button>
       <button type="button" className="light-btn" onClick={() => os.openApp('mail')} title={unread ? `${unread} unread` : 'No unread mail'}>
         <Light label={unread ? `MSG ${unread}` : 'MSG'} on={unread > 0} title="" />
+      </button>
+      <button type="button" className="light-btn" onClick={toggleSound} aria-label="SND sound" aria-pressed={sound} title={sound ? 'Sound on: click to mute' : 'Sound off: click to turn on'}>
+        <Light label="SND" on={sound} title="" />
       </button>
       <span className="light-load" title={`Processor load ${Math.round(load * 100)}%`}>
         <span className="sysbar-dim">CPU</span>

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import type { CrtMode, MotionMode } from '../../engine';
+import type { AudioSettings, CrtMode, MotionMode } from '../../engine';
 import { NVRAM_KEY } from '../../engine';
 import type { AppProps } from '../../os/apps';
 import { fmtDate, fmtTime } from '../../os/desktop/format';
 import { useNvram, useSystem } from '../../os/system';
 import { Field, Section } from '../../ui/Field';
 import { Segmented } from '../../ui/Segmented';
+import { Slider } from '../../ui/Slider';
 import './config.css';
 
 const CRT_OPTIONS = [
@@ -13,6 +14,19 @@ const CRT_OPTIONS = [
   { value: 'reduced', label: 'Static' },
   { value: 'off', label: 'Off' },
 ] as const satisfies readonly { value: CrtMode; label: string }[];
+
+const SOUND_OPTIONS = [
+  { value: 'on', label: 'On' },
+  { value: 'off', label: 'Off' },
+] as const;
+
+const BUSES = [
+  { key: 'master', label: 'Master' },
+  { key: 'interface', label: 'Interface' },
+  { key: 'ambience', label: 'Machine room' },
+  { key: 'signals', label: 'Signals' },
+  { key: 'alerts', label: 'Alerts' },
+] as const satisfies readonly { key: keyof Omit<AudioSettings, 'enabled'>; label: string }[];
 
 const MOTION_OPTIONS = [
   { value: 'system', label: 'System' },
@@ -31,6 +45,7 @@ export function ConfigApp(_props: AppProps) {
   const [confirm, setConfirm] = useState('');
 
   const set = (patch: Partial<typeof settings>) => nvram.update((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
+  const setAudio = (patch: Partial<AudioSettings>) => nvram.update((d) => ({ ...d, settings: { ...d.settings, audio: { ...d.settings.audio, ...patch } } }));
   const armed = confirm.trim().toUpperCase() === 'PURGE';
 
   return (
@@ -39,6 +54,14 @@ export function ConfigApp(_props: AppProps) {
         <Segmented label="Tube emulation" value={settings.crt} options={CRT_OPTIONS} onChange={(crt) => set({ crt })} />
         <Segmented label="Motion" value={settings.motion} options={MOTION_OPTIONS} onChange={(motion) => set({ motion })} />
         <p className="cfg-note">Static keeps scanlines and vignette without animation. Reduced motion also stops window animations.</p>
+      </Section>
+
+      <Section title="Sound">
+        <Segmented label="Sound" value={settings.audio.enabled ? 'on' : 'off'} options={SOUND_OPTIONS} onChange={(v) => setAudio({ enabled: v === 'on' })} />
+        {BUSES.map((b) => (
+          <Slider key={b.key} label={b.label} value={settings.audio[b.key]} disabled={!settings.audio.enabled} onChange={(v) => setAudio({ [b.key]: v })} />
+        ))}
+        <p className="cfg-note">All sound is synthesised on this terminal. Off by default; the machine room hum starts after your next keypress or click.</p>
       </Section>
 
       <Section title="Non-volatile record" aside={NVRAM_KEY}>

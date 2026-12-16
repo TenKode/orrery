@@ -180,7 +180,7 @@ export const Window = memo(function Window({ win, app }: { win: Win; app: AppMan
           <Glyph id={app.glyph} />
         </span>
         <span className="win-name">{app.title}</span>
-        <span className="win-proc">
+        <span className="win-proc" aria-hidden="true">
           {app.exec}[{pid}]
         </span>
         <span className="win-spacer" />

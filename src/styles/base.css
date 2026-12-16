@@ -102,3 +102,13 @@ button {
   --dur-fast: 0ms;
   --dur: 0ms;
 }
+
+/* Visible only to assistive technology. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

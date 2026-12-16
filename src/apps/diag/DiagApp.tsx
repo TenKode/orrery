@@ -153,7 +153,7 @@ export function DiagApp(_props: AppProps) {
                   {header('mem', 'RSS MiB', true)}
                   <th>S</th>
                   {header('name', 'COMMAND')}
-                  <th />
+                  <th><span className="sr-only">Action</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -176,7 +176,7 @@ export function DiagApp(_props: AppProps) {
                           disabled={!killable && p.owner !== 'none'}
                           onClick={() => kill(p.pid)}
                           onBlur={() => setArm((a) => (a === p.pid ? null : a))}
-                          aria-label={`Stop ${p.name}`}
+                          aria-label={`${arm === p.pid ? 'Confirm' : 'Kill'} ${p.name}`}
                         >
                           {arm === p.pid ? 'CONFIRM' : 'KILL'}
                         </button>

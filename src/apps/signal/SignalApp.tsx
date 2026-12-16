@@ -69,7 +69,7 @@ export function SignalApp(_props: AppProps) {
 
   return (
     <div className="sig">
-      <aside className="sig-index">
+      <aside className="sig-index" aria-label="Captures">
         <div className="sig-h">Captures · {captures.length}</div>
         <ul>
           {captures.map((c) => {
