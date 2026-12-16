@@ -33,13 +33,21 @@ local sessions = {} -- [Player] = { sess, stored, lastStatus, budget, lastRefill
 local AUTOSAVE_S = 30 -- DataStores allow one write per key every 6 s; batch progress instead
 local RATE = 10 -- calls per second, burst
 
-local function persist(p, entry)
-	if not entry.stored or entry.saving then
+local function persist(p, entry, release: boolean?)
+	if not entry.stored then
 		return
 	end
+	-- A save already running is waited for, so a final save on leave is never skipped.
+	while entry.saving do
+		task.wait(0.1)
+	end
 	entry.saving = true
-	Persistence.save(p.UserId, entry.sess:record(), entry.sess.history, Util.nowMs())
+	-- Cleared first: changes made while the write is in flight keep the record dirty.
 	entry.sess.s.dirty = false
+	local ok = Persistence.save(p.UserId, entry.sess:record(), entry.sess.history, Util.nowMs(), release)
+	if not ok then
+		entry.sess.s.dirty = true
+	end
 	entry.saving = false
 end
 
@@ -185,14 +193,14 @@ Players.PlayerRemoving:Connect(function(p)
 	local entry = sessions[p]
 	sessions[p] = nil
 	if entry then
-		persist(p, entry)
+		persist(p, entry, true)
 	end
 end)
 
 game:BindToClose(function()
 	local threads = {}
 	for p, entry in pairs(sessions) do
-		table.insert(threads, task.spawn(persist, p, entry))
+		table.insert(threads, task.spawn(persist, p, entry, true))
 	end
 	local deadline = os.clock() + 20
 	while os.clock() < deadline do

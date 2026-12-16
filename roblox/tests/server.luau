@@ -55,6 +55,24 @@ local DataStoreService = {
 			RemoveAsync = function(_, key)
 				store[key] = nil
 			end,
+			UpdateAsync = function(_, key, fn)
+				-- Values cross a serialisation boundary in Roblox: hand the transform a copy.
+				local function copy(v)
+					if type(v) ~= "table" then
+						return v
+					end
+					local t = {}
+					for k, x in pairs(v) do
+						t[k] = copy(x)
+					end
+					return t
+				end
+				local new = fn(copy(store[key]))
+				if new ~= nil then
+					store[key] = copy(new)
+				end
+				return copy(new)
+			end,
 		}
 	end,
 }
@@ -64,6 +82,7 @@ game = {
 		return services[name]
 	end,
 	BindToClose = function() end,
+	JobId = "server-A",
 }
 task = {
 	wait = function() end,
@@ -138,6 +157,18 @@ for _, l in ipairs(hello2.lines) do
 	table.insert(joined2, l.text)
 end
 check(string.find(table.concat(joined2, "\n"), "session 002", 1, true), "returning session counted", table.concat(joined2, "\n"))
+
+-- Session lock: the record is marked open by this server while the player is here.
+check(store["operator_4242"].open == true and store["operator_4242"].owner == "server-A", "record locked while playing")
+-- Another server takes the operator over: this one's stale copy must not overwrite it.
+store["operator_4242"].owner = "server-B"
+store["operator_4242"].at = os.time()
+store["operator_4242"].record.session = 99
+Players.PlayerRemoving:Fire(player)
+check(store["operator_4242"].owner == "server-B" and store["operator_4242"].record.session == 99, "a stale server does not overwrite a newer record")
+-- A lock that is never released is taken over after a short wait.
+local hello3 = remotes.Hello.OnServerInvoke(player)
+check(hello3 and hello3.status.operator == saved.record.operator and store["operator_4242"].owner == "server-A", "an abandoned lock is taken over")
 
 -- Reboot keeps the operator; purge re-enrols.
 local rb = remotes.Command.OnServerInvoke(player, "reboot", 80)

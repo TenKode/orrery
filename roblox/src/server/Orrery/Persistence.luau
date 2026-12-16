@@ -76,22 +76,67 @@ local function sanitize(data)
 	}
 end
 
+-- A light session lock, so a quick rejoin on another server never loads a record the old
+-- server is still writing, and a stale server never overwrites a newer one. The lock is the
+-- record's own `owner`/`open`/`at` fields, written through UpdateAsync.
+local LOCK_S = 90 -- a held lock older than this is treated as abandoned (autosave refreshes it every 30 s)
+local CLAIM_TRIES = 4
+local CLAIM_WAIT = 2.5
+
+local function jobId(): string
+	local ok, id = pcall(function()
+		return game.JobId
+	end)
+	return ok and id or ""
+end
+
+local function heldElsewhere(old, me: string): boolean
+	return type(old) == "table"
+		and old.open == true
+		and type(old.owner) == "string"
+		and old.owner ~= me
+		and type(old.at) == "number"
+		and os.time() - old.at < LOCK_S
+end
+
 -- Returns (data or nil, available: boolean).
 function Persistence.load(userId: number)
 	if not store then
 		return nil, false
 	end
-	local ok, result = retry(function()
-		return store:GetAsync(keyFor(userId))
-	end)
-	if not ok then
-		warn("[ORRERY] load failed for " .. userId .. ": " .. tostring(result))
-		return nil, false
+	local me = jobId()
+	for attempt = 1, CLAIM_TRIES do
+		local blocked = false
+		local ok, result = retry(function()
+			return store:UpdateAsync(keyFor(userId), function(old)
+				blocked = false
+				if old == nil then
+					return nil -- nothing stored yet: nothing to claim
+				end
+				if heldElsewhere(old, me) and attempt < CLAIM_TRIES then
+					blocked = true
+					return nil
+				end
+				old.owner = me
+				old.open = true
+				old.at = os.time()
+				return old
+			end)
+		end)
+		if not ok then
+			warn("[ORRERY] load failed for " .. userId .. ": " .. tostring(result))
+			return nil, false
+		end
+		if not blocked then
+			return sanitize(result), true
+		end
+		task.wait(CLAIM_WAIT)
 	end
-	return sanitize(result), true
+	return nil, false
 end
 
-function Persistence.save(userId: number, record, history, lastSeen: number): boolean
+-- release: the player has left (or the server is closing), so the lock is let go.
+function Persistence.save(userId: number, record, history, lastSeen: number, release: boolean?): boolean
 	if not store then
 		return false
 	end
@@ -99,14 +144,29 @@ function Persistence.save(userId: number, record, history, lastSeen: number): bo
 	for i = math.max(1, #history - 49), #history do
 		table.insert(trimmed, history[i])
 	end
-	local payload = { v = FORMAT, record = record, history = trimmed, lastSeen = lastSeen }
+	local me = jobId()
+	local payload = { v = FORMAT, record = record, history = trimmed, lastSeen = lastSeen, owner = me, open = not release, at = os.time() }
+	local refused = false
 	local ok, result = retry(function()
-		return store:SetAsync(keyFor(userId), payload, { userId })
+		return store:UpdateAsync(keyFor(userId), function(old)
+			refused = false
+			if heldElsewhere(old, me) then
+				-- Another server took this operator over: its copy is the newer one.
+				refused = true
+				return nil
+			end
+			return payload, { userId }
+		end)
 	end)
 	if not ok then
 		warn("[ORRERY] save failed for " .. userId .. ": " .. tostring(result))
+		return false
 	end
-	return ok
+	if refused then
+		warn("[ORRERY] save skipped for " .. userId .. ": the record is open on another server")
+		return false
+	end
+	return true
 end
 
 function Persistence.erase(userId: number): boolean
