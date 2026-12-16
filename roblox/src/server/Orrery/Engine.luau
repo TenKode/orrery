@@ -141,7 +141,7 @@ end
 
 -- record: { operator, seed, session, firstContact, clearance, flags }
 -- absentTicks: missed time to replay before the link opens (capped at 30 minutes).
-function Engine.new(record, now: number, absentTicks: number?)
+function Engine.new(record, now: number, absentTicks: number?, yieldFn)
 	local absent = math.clamp(math.floor(absentTicks or 0), 0, Data.MAX_CATCHUP_TICKS)
 	local replay = PREROLL_TICKS + absent
 	local s = {
@@ -172,7 +172,16 @@ function Engine.new(record, now: number, absentTicks: number?)
 	s.net = Net.empty()
 	s.procs = Procs.initial(s.seed, s.flagSet)
 	s.world = World.empty(s, replay, absent)
-	Engine.step(s, replay)
+	-- Replay in slices so a long absence does not stall the server for other players.
+	local left = replay
+	while left > 0 do
+		local n = math.min(left, 400)
+		Engine.step(s, n)
+		left -= n
+		if yieldFn and left > 0 then
+			yieldFn()
+		end
+	end
 	if absent * TICK_MS >= 60000 then
 		local min = math.floor(absent * TICK_MS / 60000 + 0.5)
 		World.notify(s, "info", "link resumed after " .. min .. " min; ORRERY-1 kept running. 'ops' and 'klog' show what happened")

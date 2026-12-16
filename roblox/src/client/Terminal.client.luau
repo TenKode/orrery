@@ -150,19 +150,31 @@ local function columns(): number
 	return math.max(40, math.floor((scroll.AbsoluteSize.X - 12) / charWidth()))
 end
 
+local follow = true
+local labels = {} -- oldest first
+local first = 1
+local last = 0
+
 local function atBottom(): boolean
 	return scroll.CanvasPosition.Y >= scroll.AbsoluteCanvasSize.Y - scroll.AbsoluteWindowSize.Y - 40
 end
 
 local function scrollToBottom()
-	task.defer(function()
-		scroll.CanvasPosition = Vector2.new(0, math.max(0, scroll.AbsoluteCanvasSize.Y - scroll.AbsoluteWindowSize.Y))
-	end)
+	scroll.CanvasPosition = Vector2.new(0, math.max(0, scroll.AbsoluteCanvasSize.Y - scroll.AbsoluteWindowSize.Y))
 end
+
+-- The canvas grows a frame after text is added; keep pinned to the bottom unless the player scrolled up.
+scroll:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(function()
+	if follow then
+		scrollToBottom()
+	end
+end)
+scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+	follow = atBottom()
+end)
 
 local function addLine(text: string, tone: string?)
 	order += 1
-	lineCount += 1
 	local label = Instance.new("TextLabel")
 	label.Name = "L" .. order
 	label.LayoutOrder = order
@@ -178,16 +190,16 @@ local function addLine(text: string, tone: string?)
 	label.AutomaticSize = Enum.AutomaticSize.Y
 	label.Text = text == "" and " " or text
 	label.Parent = scroll
-	if lineCount > MAX_LINES then
-		local oldest
-		for _, c in ipairs(scroll:GetChildren()) do
-			if c:IsA("TextLabel") and (not oldest or c.LayoutOrder < oldest.LayoutOrder) then
-				oldest = c
-			end
-		end
+	last += 1
+	labels[last] = label
+	lineCount += 1
+	while lineCount > MAX_LINES do
+		local oldest = labels[first]
+		labels[first] = nil
+		first += 1
+		lineCount -= 1
 		if oldest then
 			oldest:Destroy()
-			lineCount -= 1
 		end
 	end
 end
@@ -196,22 +208,25 @@ local function show(lines)
 	if not lines then
 		return
 	end
-	local follow = atBottom()
 	for _, l in ipairs(lines) do
 		addLine(tostring(l.text or ""), l.tone)
 	end
-	if follow then
-		scrollToBottom()
-	end
+	-- New output from the player's own command always brings the view down.
+	follow = true
+	scrollToBottom()
 end
 
 local function clearScreen()
-	for _, c in ipairs(scroll:GetChildren()) do
-		if c:IsA("TextLabel") then
-			c:Destroy()
+	for i = first, last do
+		if labels[i] then
+			labels[i]:Destroy()
 		end
 	end
+	labels = {}
+	first = 1
+	last = 0
 	lineCount = 0
+	follow = true
 end
 
 -- ---------------------------------------------------------------- status bar

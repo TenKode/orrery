@@ -51,6 +51,9 @@ local function startSession(p, data, available, salt)
 		now = now,
 		absentMs = absent,
 		history = data and data.history or {},
+		yield = function()
+			task.wait()
+		end,
 	})
 	return { sess = sess, stored = available, budget = RATE, lastRefill = os.clock(), lastSave = os.clock() }
 end

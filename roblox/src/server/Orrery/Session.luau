@@ -26,7 +26,7 @@ function Session.new(record, opts)
 	record.flags = table.clone(record.flags or {})
 	record.session = (record.session or 0) + 1
 	local absentTicks = math.floor((opts.absentMs or 0) / Data.TICK_MS)
-	self.s = Engine.new(record, now, absentTicks)
+	self.s = Engine.new(record, now, absentTicks, opts.yield)
 	self.vfs = Vfs.new(record.operator, record.firstContact, Shell.commandNames())
 	self.cwd = self.vfs.home
 	self.history = table.clone(opts.history or {})
