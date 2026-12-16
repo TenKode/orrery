@@ -50,6 +50,11 @@ for (const file of walk(root)) {
   const src = readFileSync(file, 'utf8');
   bundle += `__defs[${JSON.stringify(path)}] = function(script)\n${src}\nend\n`;
 }
+const fixtures = new URL('../tests/fixtures', import.meta.url).pathname;
+for (const file of walk(fixtures)) {
+  const path = 'fixtures/' + relative(fixtures, file).replace(/\.luau$/, '').replace(/\\/g, '/');
+  bundle += `__defs[${JSON.stringify(path)}] = function(script)\n${readFileSync(file, 'utf8')}\nend\n`;
+}
 bundle += `local function module(path) return require(__node(path)) end\n`;
 bundle += readFileSync(testFile, 'utf8');
 writeFileSync(outFile, bundle);

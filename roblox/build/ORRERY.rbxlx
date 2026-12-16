@@ -536,7 +536,8 @@ local function excerptAt(text: string, at: number): string
 			start = space + 1
 		end
 	end
-	local finish = math.min(#text, at + 80)
+	-- Same span as the web build: 40 before, 80 from the match (its end index is exclusive).
+	local finish = math.min(#text, at + 79)
 	local piece = Util.trim(string.sub(text, start, finish))
 	-- Do not leave a broken UTF-8 sequence at either end.
 	while #piece > 0 and not utf8.len(piece) do
