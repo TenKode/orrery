@@ -150,7 +150,9 @@ function bootLog(ctx: FsContext): string {
     line(t - 4100, 'crypt: channel keyed, fingerprint verified'),
     line(t - 3000, `auth: ${ctx.operator} accepted`),
     line(t + 11040, 'w̷a̷r̷d̷e̷n̷: still here. you are early.'),
-  ].join('\n');
+  ]
+    .map((l) => l.text)
+    .join('\n');
 }
 
 function authLog(ctx: FsContext): string {
