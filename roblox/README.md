@@ -126,12 +126,13 @@ roblox/
     Shell.luau     tokeniser, permissions, lockdown, tab completion
     Commands/      the commands
     Vfs.luau Archive.luau Ciphers.luau Signals.luau Util.luau Data.luau
-    Persistence.luau   DataStore with retries
+    Persistence.luau   DataStore with retries and a per-server session lock
     Content/       GENERATED from the web build's src/content (do not edit)
   src/client/Terminal.client.luau    the screen
   tests/           Luau tests: a full CINDER-to-LACUNA playthrough, the server wiring, and the
-                   terminal client running against the server in a stand-in engine
-  tools/           content exporter, test bundler
+                   terminal client running against the server in a stand-in engine, and
+                   parity with the web build (fixtures/parity.luau is generated)
+  tools/           content and parity exporters, test bundler
 ```
 
 ## Keeping it in step with the web build
