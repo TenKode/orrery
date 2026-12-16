@@ -115,7 +115,8 @@ roblox/
     Persistence.luau   DataStore with retries
     Content/       GENERATED from the web build's src/content (do not edit)
   src/client/Terminal.client.luau    the screen
-  tests/           Luau tests: a full CINDER-to-LACUNA playthrough and the server wiring
+  tests/           Luau tests: a full CINDER-to-LACUNA playthrough, the server wiring, and the
+                   terminal client running against the server in a stand-in engine
   tools/           content exporter, test bundler
 ```
 
@@ -129,5 +130,7 @@ npm run roblox:test       # needs the luau CLI on PATH (or LUAU=/path/to/luau)
 cd roblox && rojo build -o build/ORRERY.rbxlx
 ```
 
-The tests bundle the server modules with a small stand-in for `script`/`require` and run
-them under the stock `luau` binary, so they need neither Studio nor Lune.
+The tests bundle the scripts with a small stand-in for `script`/`require` and run them under
+the stock `luau` binary, so they need neither Studio nor Lune. `tests/client.luau` runs the
+real client and server together against fake instances, remotes and a virtual clock: it
+catches runtime faults and wiring mistakes, but it cannot tell you how the screen looks.
