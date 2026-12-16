@@ -132,6 +132,47 @@ local function setCols(entry, cols)
 	end
 end
 
+-- Studio-only QA shortcuts, so the ending can be checked without a full playthrough. They are
+-- refused in live servers: RunService:IsStudio() is false there whatever a client sends.
+local IS_STUDIO = (function()
+	local ok, yes = pcall(function()
+		return RunService:IsStudio()
+	end)
+	return ok and yes == true
+end)()
+local Engine = require(Orrery.Engine)
+local QA_EVENTS = { anomaly = true, breach = true, comms = true, instability = true, intruder = true, lockdown = true, transmission = true, ["unknown-node"] = true, unseal = true }
+local QA_HELP = {
+	{ text = "qa (Studio only):", tone = "hi" },
+	{ text = "  :qa clearance <1-5>   set clearance now (story flags are not filled in)", tone = "normal" },
+	{ text = "  :qa event <kind>      force an event: anomaly breach comms instability intruder", tone = "normal" },
+	{ text = "                        lockdown transmission unknown-node unseal", tone = "normal" },
+	{ text = "  :qa skip <minutes>    run the world forward, up to 60 minutes", tone = "normal" },
+}
+local function qa(entry, line)
+	local s = entry.sess.s
+	local args = Util.words(line)
+	local what, value = args[2], args[3]
+	if what == "clearance" and tonumber(value) then
+		local level = math.clamp(math.floor(tonumber(value)), 1, 5)
+		s.clearance = level
+		s.review = nil
+		s.dirty = true
+		for l = 2, level do
+			Engine.addFlag(s, "clearance:" .. l)
+		end
+		return { { text = "qa: clearance set to C" .. level, tone = "warn" } }
+	elseif what == "event" and QA_EVENTS[value or ""] then
+		local ok, err = pcall(Engine.dispatch, s, { type = "event/force", kind = value })
+		return { { text = ok and ("qa: forced " .. value) or ("qa: " .. tostring(err)), tone = "warn" } }
+	elseif what == "skip" and tonumber(value) then
+		local minutes = math.clamp(tonumber(value), 0, 60)
+		Engine.step(s, math.floor(minutes * 240))
+		return { { text = string.format("qa: ran %d minutes", minutes), tone = "warn" } }
+	end
+	return QA_HELP
+end
+
 Command.OnServerInvoke = function(p, line, cols)
 	local entry = sessions[p]
 	if not entry or type(line) ~= "string" then
@@ -142,6 +183,9 @@ Command.OnServerInvoke = function(p, line, cols)
 	end
 	setCols(entry, cols)
 	entry.sess:advance(Util.nowMs())
+	if IS_STUDIO and string.match(line, "^%s*:qa") then
+		return { lines = qa(entry, line), effects = {}, status = entry.sess:status() }
+	end
 	local r = entry.sess:run(Util.cleanText(line, 512))
 	for _, e in ipairs(r.effects) do
 		if e.type == "reboot" or e.type == "purge" then

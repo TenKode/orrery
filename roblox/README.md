@@ -51,7 +51,8 @@ default Roblox UI, because the terminal is the whole game. Remove those two line
 
 ## Testing checklist for Studio
 
-1. Play. You should see `T-11 LINK ESTABLISHED`, the message of the day, and a prompt
+1. Play. A boot sequence runs (any key skips it) and ends with `IDENTITY ACCEPTED`,
+   `link: ORRERY-1 central mainframe ... CONNECTED`, the message of the day and a prompt
    like `oqc-kv-417-66@T-11:~$`.
 2. `help`, `ls -a`, `cat .handover`, `cat /var/log/boot.log`. Up/Down recall history,
    Tab completes commands and paths, Ctrl+L clears.
@@ -61,6 +62,19 @@ default Roblox UI, because the terminal is the whole game. Remove those two line
 4. Wait a few minutes: mail arrives (`mail`), a transmission is intercepted
    (`archive read INT-...`), the status bar shows MSG and ALR.
 5. Stop and Play again (with API access on): same operator, `session 002`.
+
+### Studio shortcuts for checking the ending
+
+In Studio only (they are refused on live servers), the terminal accepts `:qa` lines:
+
+| Line | Does |
+| --- | --- |
+| `:qa clearance 5` | sets clearance now, so `tallow` (C4) and `lacuna` (C5) can be tried at once |
+| `:qa event lockdown` | forces an event: `anomaly breach comms instability intruder lockdown transmission unknown-node unseal` |
+| `:qa skip 30` | runs the world forward up to 60 minutes |
+
+`:qa clearance` does not fill in the story flags, so WARDEN's letters and similar story mail
+still need the normal path. A full playthrough is in `tests/story.luau`.
 
 ## Commands
 

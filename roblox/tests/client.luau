@@ -345,7 +345,13 @@ local function newUIS(phone)
 	return u
 end
 
-local RunService = { Heartbeat = signal(), RenderStepped = signal() }
+local RunService = {
+	Heartbeat = signal(),
+	RenderStepped = signal(),
+	IsStudio = function()
+		return true
+	end,
+}
 local ReplicatedStorage = make("ReplicatedStorage", "ReplicatedStorage")
 local services = {
 	Players = Players,
@@ -516,6 +522,19 @@ check(string.match(screen(), "OQC%-") ~= nil, "commands work after reboot")
 local before = client.status.Text
 run(3)
 check(client.status.Text ~= before, "status bar clock runs", client.status.Text)
+
+-- Studio QA shortcuts.
+typeLine(":qa")
+check(contains(screen(), ":qa clearance"), "qa help in Studio")
+typeLine(":qa event intruder")
+typeLine("who")
+check(contains(screen(), "T-11b"), "qa forces an event")
+typeLine(":qa clearance 4")
+run(1.5)
+check(contains(client.status.Text, "C4"), "qa sets clearance", client.status.Text)
+typeLine("clear")
+typeLine("tallow")
+check(contains(screen(), "LACUNA"), "C4 commands open after qa", screen())
 
 Players.PlayerRemoving:Fire(p1)
 run(0.5)
